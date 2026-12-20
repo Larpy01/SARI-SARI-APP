@@ -1,4 +1,10 @@
-import { parsePayload, type ProductSavedPayload, type StoreEvent } from '../domain/events'
+import {
+  parsePayload,
+  type ProductSavedPayload,
+  type SaleCreatedPayload,
+  type StoreEvent,
+} from '../domain/events'
+import { businessDay } from '../domain/time'
 import type { StockRow, StoreDb } from './schema'
 
 export type { ProductRow, SaleRow, StockRow } from './schema'
@@ -42,8 +48,37 @@ export async function applyEvent(db: StoreDb, e: StoreEvent): Promise<void> {
       await addStock(db, p.productId, p.deltaPieces)
       break
     }
-    default:
-      break // sales and settings are added in Task 6
+    case 'sale.created': {
+      const p = payload as SaleCreatedPayload
+      if (await db.sales.get(p.saleId)) break // the same sale is never applied twice
+      await db.sales.put({
+        id: p.saleId,
+        receiptNo: p.receiptNo,
+        lines: p.lines,
+        totalCentavos: p.totalCentavos,
+        payment: p.payment,
+        recordedAt: e.occurredAt,
+        businessDay: businessDay(e.occurredAt),
+        userId: e.userId,
+        voidedAt: null,
+        voidReason: null,
+      })
+      for (const line of p.lines) await addStock(db, line.productId, -(line.pieces * line.qty))
+      break
+    }
+    case 'sale.voided': {
+      const p = payload as { saleId: string; reason: string }
+      const sale = await db.sales.get(p.saleId)
+      if (!sale || sale.voidedAt) break // unknown or already voided: nothing to do
+      await db.sales.put({ ...sale, voidedAt: e.occurredAt, voidReason: p.reason })
+      for (const line of sale.lines) await addStock(db, line.productId, line.pieces * line.qty)
+      break
+    }
+    case 'settings.changed': {
+      const p = payload as { key: string; value: boolean }
+      await db.settings.put({ key: p.key, value: p.value })
+      break
+    }
   }
 }
 
