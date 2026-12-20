@@ -2,7 +2,12 @@ import { ALL_PERMISSIONS, can, type Permission } from './permissions'
 
 describe('can', () => {
   it('stops a cashier from owner-only actions', () => {
-    const ownerOnly: Permission[] = ['product.price', 'sale.void', 'stock.adjust', 'settings.manage']
+    const ownerOnly: Permission[] = [
+      'product.price',
+      'sale.void',
+      'stock.adjust',
+      'settings.manage',
+    ]
     for (const p of ownerOnly) expect(can('cashier', p)).toBe(false)
   })
 

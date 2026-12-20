@@ -50,7 +50,7 @@ export class StoreDb extends Dexie {
     super(name)
     this.version(1).stores({
       events: '&id, deviceSeq, serverSeq, syncState',
-      products: '&id, name',
+      products: '&productId, name',
       photos: '&id',
       stock: '&productId',
       sales: '&id, businessDay, voidedAt',
