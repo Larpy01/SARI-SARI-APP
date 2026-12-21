@@ -1,0 +1,201 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import {
+  adjustStock,
+  receiveStock,
+  saveProduct,
+  setAllowSellAtZero,
+  type Ctx,
+  type ProductInput,
+} from '../commands'
+import { openStoreDb, type StoreDb } from '../db/schema'
+import { newId } from '../domain/ids'
+import { t } from '../i18n/t'
+import SalesList from './SalesList'
+import SellScreen from './SellScreen'
+
+let db: StoreDb
+let owner: Ctx
+let cashier: Ctx
+
+const product = (over: Partial<ProductInput>): ProductInput => ({
+  productId: 'p1',
+  name: 'Coke 1.5L',
+  barcodes: [],
+  sellOptions: [{ id: 'o1', label: 'Bottle', pieces: 1, priceCentavos: 7500 }],
+  costCentavos: null,
+  reorderLevel: 0,
+  ageRestricted: false,
+  active: true,
+  photoId: null,
+  ...over,
+})
+
+beforeEach(async () => {
+  db = openStoreDb('test-' + newId())
+  owner = { db, user: { id: 'owner1', role: 'owner' } }
+  cashier = { db, user: { id: 'cash1', role: 'cashier' } }
+  await saveProduct(owner, product({}))
+  await saveProduct(
+    owner,
+    product({
+      productId: 'p2',
+      name: 'Sprite',
+      sellOptions: [{ id: 'o1', label: 'Bottle', pieces: 1, priceCentavos: 7000 }],
+    }),
+  )
+  await saveProduct(
+    owner,
+    product({
+      productId: 'p3',
+      name: 'Red Horse',
+      ageRestricted: true,
+      sellOptions: [{ id: 'o1', label: 'Bottle', pieces: 1, priceCentavos: 9000 }],
+    }),
+  )
+  for (const id of ['p1', 'p2', 'p3']) await receiveStock(owner, id, 10)
+})
+
+afterEach(() => db.close())
+
+const tile = (name: string) => screen.findByRole('button', { name })
+const payButton = () => screen.getByRole('button', { name: t('pay.button') })
+
+describe('SellScreen', () => {
+  it('adds to the cart and totals it', async () => {
+    const user = userEvent.setup()
+    render(<SellScreen ctx={cashier} />)
+    await user.click(await tile('Coke 1.5L'))
+    await user.click(await tile('Coke 1.5L'))
+    expect(screen.getByTestId('qty-p1-o1')).toHaveTextContent('2')
+    expect(screen.getByTestId('cart-total')).toHaveTextContent('₱150.00')
+  })
+
+  it('filters tiles by search, ignoring case', async () => {
+    const user = userEvent.setup()
+    render(<SellScreen ctx={cashier} />)
+    await tile('Sprite')
+    await user.type(screen.getByLabelText(t('sell.search')), 'coke')
+    expect(screen.getByRole('button', { name: 'Coke 1.5L' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sprite' })).not.toBeInTheDocument()
+  })
+
+  it('keeps Pay disabled while the cart is empty', async () => {
+    render(<SellScreen ctx={cashier} />)
+    await tile('Coke 1.5L')
+    expect(payButton()).toBeDisabled()
+  })
+
+  it('double_click_pay_records_one_sale (review focus 1)', async () => {
+    const user = userEvent.setup()
+    render(<SellScreen ctx={cashier} />)
+    await user.click(await tile('Coke 1.5L'))
+    await user.dblClick(payButton())
+    expect(await screen.findByText(t('pay.newSale'))).toBeInTheDocument()
+    expect(await db.sales.count()).toBe(1)
+    expect((await db.stock.get('p1'))?.pieces).toBe(9)
+  })
+
+  it('shows change for cash received', async () => {
+    const user = userEvent.setup()
+    render(<SellScreen ctx={cashier} />)
+    await user.click(await tile('Coke 1.5L'))
+    await user.type(screen.getByLabelText(t('pay.tendered')), '100')
+    await user.click(payButton())
+    expect(await screen.findByTestId('receipt-change')).toHaveTextContent('₱25.00')
+  })
+
+  it('asks to confirm 18+ before an age-restricted sale is saved', async () => {
+    const user = userEvent.setup()
+    render(<SellScreen ctx={cashier} />)
+    await user.click(await tile('Red Horse'))
+    await user.click(payButton())
+    expect(await screen.findByText(t('pay.confirm18'))).toBeInTheDocument()
+    expect(await db.sales.count()).toBe(0)
+    await user.click(screen.getByRole('button', { name: t('pay.confirm18Button') }))
+    expect(await screen.findByText(t('pay.newSale'))).toBeInTheDocument()
+    expect(await db.sales.count()).toBe(1)
+  })
+
+  it('requires a reference for GCash / Maya and records nothing without it', async () => {
+    const user = userEvent.setup()
+    render(<SellScreen ctx={cashier} />)
+    await user.click(await tile('Coke 1.5L'))
+    await user.click(screen.getByRole('button', { name: t('pay.online') }))
+    await user.click(payButton())
+    expect(await screen.findByText(t('pay.referenceRequired'))).toBeInTheDocument()
+    expect(await db.sales.count()).toBe(0)
+    await user.type(screen.getByLabelText(t('pay.reference')), 'GC123')
+    await user.click(payButton())
+    expect(await screen.findByText(t('pay.newSale'))).toBeInTheDocument()
+    expect((await db.sales.toArray())[0].payment).toMatchObject({
+      method: 'online',
+      reference: 'GC123',
+    })
+  })
+
+  it('shows the available count and records nothing when selling at zero is off', async () => {
+    await adjustStock(owner, 'p1', 2, 'count')
+    await setAllowSellAtZero(owner, false)
+    const user = userEvent.setup()
+    render(<SellScreen ctx={cashier} />)
+    for (let i = 0; i < 3; i++) await user.click(await tile('Coke 1.5L'))
+    await user.click(payButton())
+    expect(
+      await screen.findByText(t('pay.insufficient', { n: 2, name: 'Coke 1.5L' })),
+    ).toBeInTheDocument()
+    expect(await db.sales.count()).toBe(0)
+  })
+
+  it('sells below zero when the setting is on', async () => {
+    await adjustStock(owner, 'p1', 2, 'count')
+    const user = userEvent.setup()
+    render(<SellScreen ctx={cashier} />)
+    for (let i = 0; i < 3; i++) await user.click(await tile('Coke 1.5L'))
+    await user.click(payButton())
+    expect(await screen.findByText(t('pay.newSale'))).toBeInTheDocument()
+    expect((await db.stock.get('p1'))?.pieces).toBe(-1)
+  })
+})
+
+describe('SalesList', () => {
+  async function oneSale() {
+    const user = userEvent.setup()
+    const view = render(<SellScreen ctx={cashier} />)
+    await user.click(await tile('Coke 1.5L'))
+    await user.click(payButton())
+    await screen.findByText(t('pay.newSale'))
+    view.unmount()
+  }
+
+  it('hides Void and the zero-stock switch from a cashier', async () => {
+    await oneSale()
+    render(<SalesList ctx={cashier} />)
+    await screen.findByText(/-0001/)
+    expect(screen.queryByRole('button', { name: t('sales.void') })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(t('settings.allowZero'))).not.toBeInTheDocument()
+  })
+
+  it('rejects an empty void reason and accepts a real one', async () => {
+    await oneSale()
+    const user = userEvent.setup()
+    render(<SalesList ctx={owner} />)
+    await user.click(await screen.findByRole('button', { name: t('sales.void') }))
+    await user.click(screen.getByRole('button', { name: t('sales.voidConfirm') }))
+    expect(await screen.findByText(t('sales.reasonRequired'))).toBeInTheDocument()
+    expect((await db.sales.toArray())[0].voidedAt).toBeNull()
+    await user.type(screen.getByLabelText(t('sales.voidReason')), 'wrong item')
+    await user.click(screen.getByRole('button', { name: t('sales.voidConfirm') }))
+    expect(await screen.findByText(t('sales.voided'))).toBeInTheDocument()
+    expect((await db.stock.get('p1'))?.pieces).toBe(10)
+  })
+
+  it('lets the owner switch selling at zero off', async () => {
+    const user = userEvent.setup()
+    render(<SalesList ctx={owner} />)
+    const toggle = await screen.findByLabelText(t('settings.allowZero'))
+    expect(toggle).toBeChecked()
+    await user.click(toggle)
+    expect(await db.settings.get('allowSellAtZero')).toMatchObject({ value: false })
+  })
+})

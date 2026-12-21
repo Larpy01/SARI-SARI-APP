@@ -94,3 +94,62 @@ input:not([type]) {
   background: #ffe08a;
   color: #4a3b00;
 }
+
+.sell-layout {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 800px) {
+  .sell-layout {
+    grid-template-columns: 2fr 1fr;
+  }
+}
+
+.tiles {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+}
+
+button.tile {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: center;
+  padding: 0.5rem;
+  min-height: 120px;
+  text-align: center;
+}
+
+.tile img,
+.tile-initial {
+  width: 64px;
+  height: 64px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: #8883;
+  display: grid;
+  place-items: center;
+  font-size: 1.5rem;
+}
+
+.cart-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+}
+
+.dialog {
+  border: 2px solid #1b6ef3;
+  border-radius: 12px;
+  padding: 1rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.struck {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
