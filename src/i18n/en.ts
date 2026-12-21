@@ -80,4 +80,20 @@ export const en = {
   'sales.voidConfirm': 'Confirm void',
   'sales.reasonRequired': 'Enter a reason',
   'settings.allowZero': 'Allow selling at zero stock',
+
+  'nav.label': 'Main',
+  'nav.sell': 'Sell',
+  'nav.products': 'Products',
+  'nav.stock': 'Stock',
+  'nav.sales': 'Sales',
+
+  'sync.online': 'Online',
+  'sync.offline': 'Offline',
+  'sync.waiting': '{n} waiting to sync',
+  'sync.lastNever': 'Last synced: never',
+
+  'storage.cannotOpen':
+    'This device could not open the store data. Close other copies of the app and reload. If it keeps happening, do not clear the browser data.',
+  'storage.notPersistent':
+    'This device may clear the store data if it runs low on space. Add the app to the Home Screen.',
 } as const
