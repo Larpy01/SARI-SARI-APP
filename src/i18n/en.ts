@@ -92,6 +92,9 @@ export const en = {
   'sync.waiting': '{n} waiting to sync',
   'sync.lastNever': 'Last synced: never',
 
+  'pwa.updateReady': 'A new version is ready.',
+  'pwa.update': 'Update now',
+
   'storage.cannotOpen':
     'This device could not open the store data. Close other copies of the app and reload. If it keeps happening, do not clear the browser data.',
   'storage.notPersistent':
