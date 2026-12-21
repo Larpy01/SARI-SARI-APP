@@ -19,4 +19,15 @@ Terminal, Run Task offers `dev`, `test` and `build:pwa`. Run and Debug offers
 
 ## Plans
 
-Build plans live in `docs/superpowers/plans/`. Plan 1 (local store) is in progress.
+Build plans live in `docs/superpowers/plans/`.
+
+Plan 1 (local store, works offline on one device): Tasks 1 to 13 are built and tested.
+Task 14 (check on a real iPhone 11 and iPad) is waiting for the owner. Decisions made while
+building are in `docs/superpowers/plans/2026-12-20-plan-1-build-notes.md`.
+
+This version keeps its data only on the device it runs on. Do not use it for real sales
+until Plan 2 (cloud sync and sign-in) is done.
+
+## Device check
+
+Not done yet. Task 14 records the results here.
