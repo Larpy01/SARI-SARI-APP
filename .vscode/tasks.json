@@ -1,0 +1,13 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "dev", "type": "npm", "script": "dev", "isBackground": true, "problemMatcher": [] },
+    { "label": "test", "type": "shell", "command": "npx vitest run", "group": "test", "problemMatcher": [] },
+    {
+      "label": "build:pwa",
+      "type": "shell",
+      "command": "npm run build && npm run check:pwa",
+      "problemMatcher": []
+    }
+  ]
+}
