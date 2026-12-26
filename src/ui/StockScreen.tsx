@@ -78,6 +78,13 @@ export default function StockScreen({ ctx }: { ctx: Ctx }) {
               <span>{t('stock.available', { n: available })}</span>
               {available <= p.reorderLevel && <span className="badge warn">{t('stock.low')}</span>}
               {row && isMismatch(row) && <span className="badge warn">{t('stock.mismatch')}</span>}
+              {row && isMismatch(row) && (
+                <small className="hint">
+                  {can(ctx.user.role, 'stock.adjust')
+                    ? t('stock.mismatchOwner')
+                    : t('stock.mismatchCashier')}
+                </small>
+              )}
             </li>
           )
         })}

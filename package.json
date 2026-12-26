@@ -8,10 +8,18 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "vitest run",
-    "check:pwa": "node scripts/check-pwa.mjs"
+    "test": "vitest run && npm run test:server",
+    "check:pwa": "node scripts/check-pwa.mjs",
+    "test:app": "vitest run",
+    "test:server": "vitest run --config server/vitest.config.ts",
+    "typecheck:server": "tsc -p server/tsconfig.json --noEmit",
+    "db:migrate": "node --env-file=.env server/scripts/migrate.mjs",
+    "deploy": "npm run build && wrangler deploy",
+    "dev:api": "wrangler dev",
+    "dev:server": "tsx server/scripts/dev-server.ts"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
     "react": "^19.3.1",
@@ -19,19 +27,25 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@electric-sql/pglite": "^0.6.4",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",
     "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.3.0",
     "oxlint": "^1.97.0",
+    "pg": "^8.23.1",
+    "tsx": "^4.23.16",
     "typescript": "~7.0.2",
     "vite": "^8.4.3",
     "vite-plugin-pwa": "^2.0.0",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
   }
 }

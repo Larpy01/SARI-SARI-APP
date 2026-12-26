@@ -1,9 +1,11 @@
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 
 // https://vite.dev/config/
 export default defineConfig({
+  // `npm run dev` forwards /api to the local test server (`npm run dev:server`).
+  server: { proxy: { '/api': 'http://localhost:8787' } },
   plugins: [
     react(),
     VitePWA({
@@ -34,5 +36,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     globals: true,
+    // Server tests run separately in Node: npm run test:server
+    exclude: [...configDefaults.exclude, 'server/**'],
   },
 })

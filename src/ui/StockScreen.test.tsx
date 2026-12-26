@@ -94,3 +94,34 @@ describe('StockScreen', () => {
     expect(last?.payload).toMatchObject({ productId: 'p1', deltaPieces: -5 })
   })
 })
+
+describe('Stock mismatch help', () => {
+  async function mismatched() {
+    await saveProduct(owner, marlboro)
+    await recordEvent(db, {
+      type: 'stock.adjusted',
+      payload: { productId: 'p1', deltaPieces: -3, reason: 'count' },
+      userId: 'owner1',
+    })
+  }
+
+  it('tells the owner to count the item', async () => {
+    await mismatched()
+    render(<StockScreen ctx={owner} />)
+    expect(await screen.findByText(t('stock.mismatchOwner'))).toBeInTheDocument()
+  })
+
+  it('tells a cashier to ask the owner', async () => {
+    await mismatched()
+    render(<StockScreen ctx={cashier} />)
+    expect(await screen.findByText(t('stock.mismatchCashier'))).toBeInTheDocument()
+  })
+
+  it('shows no help when the count is fine', async () => {
+    await saveProduct(owner, marlboro)
+    await receiveStock(owner, 'p1', 5)
+    render(<StockScreen ctx={owner} />)
+    await screen.findByText(t('stock.available', { n: 5 }))
+    expect(screen.queryByText(t('stock.mismatchOwner'))).not.toBeInTheDocument()
+  })
+})

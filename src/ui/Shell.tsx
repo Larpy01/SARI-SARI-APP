@@ -5,16 +5,18 @@ import { t, type LabelKey } from '../i18n/t'
 import ProductsScreen from './ProductsScreen'
 import SalesList from './SalesList'
 import SellScreen from './SellScreen'
+import SettingsScreen from './SettingsScreen'
 import StockScreen from './StockScreen'
 import SyncBadge from './SyncBadge'
 
-type Tab = 'sell' | 'products' | 'stock' | 'sales'
+type Tab = 'sell' | 'products' | 'stock' | 'sales' | 'settings'
 
 const tabs: { id: Tab; label: LabelKey }[] = [
   { id: 'sell', label: 'nav.sell' },
   { id: 'products', label: 'nav.products' },
   { id: 'stock', label: 'nav.stock' },
   { id: 'sales', label: 'nav.sales' },
+  { id: 'settings', label: 'nav.settings' },
 ]
 
 export default function Shell({
@@ -59,6 +61,7 @@ export default function Shell({
         {tab === 'products' && <ProductsScreen ctx={ctx} />}
         {tab === 'stock' && <StockScreen ctx={ctx} />}
         {tab === 'sales' && <SalesList ctx={ctx} />}
+        {tab === 'settings' && <SettingsScreen ctx={ctx} />}
       </div>
     </div>
   )

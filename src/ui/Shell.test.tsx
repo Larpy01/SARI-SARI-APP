@@ -4,6 +4,9 @@ import type { Ctx } from '../commands'
 import { openStoreDb, type StoreDb } from '../db/schema'
 import { newId } from '../domain/ids'
 import { t } from '../i18n/t'
+import { SessionProvider } from '../session/SessionProvider'
+import { saveSession } from '../session/store'
+import { makeFakeApi, ownerSession } from '../test/fakeApi'
 import Shell from './Shell'
 
 let db: StoreDb
@@ -38,5 +41,18 @@ describe('Shell', () => {
     expect(await screen.findByText(t('stock.none'))).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: t('nav.sales') }))
     expect(await screen.findByText(t('sales.title'))).toBeInTheDocument()
+  })
+
+  it('has a Settings tab that shows the signed-in account', async () => {
+    await saveSession(db, ownerSession)
+    const user = userEvent.setup()
+    render(
+      <SessionProvider db={db} api={makeFakeApi()} onTokenChange={() => {}}>
+        <Shell ctx={ctx} persist={async () => true} />
+      </SessionProvider>,
+    )
+    await user.click(await screen.findByRole('button', { name: t('nav.settings') }))
+    expect(await screen.findByText('Maria Santos')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: t('account.signOut') })).toBeInTheDocument()
   })
 })

@@ -54,8 +54,13 @@ input:not([type]) {
 
 .option-row {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 48px;
   gap: 0.5rem;
+}
+
+.icon-button {
+  padding: 0;
+  min-width: 48px;
 }
 
 .error {
@@ -72,6 +77,7 @@ input:not([type]) {
 
 .list li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
   padding: 0.5rem 0.75rem;
@@ -98,12 +104,12 @@ input:not([type]) {
 .sell-layout {
   display: grid;
   gap: 1rem;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 @media (min-width: 800px) {
   .sell-layout {
-    grid-template-columns: 2fr 1fr;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   }
 }
 
@@ -222,5 +228,97 @@ button.tile {
 
   .shell-main {
     padding-bottom: 1rem;
+  }
+}
+
+/* Sell screen: the Pay button is the main action, so it gets its own full-width row. */
+.sell-layout label {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.75rem;
+}
+
+.pay-button {
+  display: block;
+  width: 100%;
+  min-height: 56px;
+  margin-top: 1rem;
+  font-size: 1.1rem;
+}
+
+/* Product form: titles above the option columns, and a form width that suits a desktop screen. */
+.option-head {
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+.form-grid {
+  max-width: 640px;
+}
+
+.hint {
+  flex-basis: 100%;
+  opacity: 0.85;
+}
+
+/* Phones: without minmax(0, ...) a grid column grows to fit its widest field, which pushed the whole
+   product form past the right edge of an iPhone. These rules keep every field inside the screen. */
+.form-grid {
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.form-grid input,
+.form-grid select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.form-grid input[type='checkbox'],
+.form-grid input[type='file'] {
+  width: auto;
+}
+
+.form-grid select {
+  min-height: 44px;
+}
+
+.option-row > * {
+  min-width: 0;
+}
+
+/* Settings panels */
+.panel {
+  margin-bottom: 2rem;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+}
+
+.facts dt {
+  opacity: 0.75;
+}
+
+.facts dd {
+  margin: 0;
+}
+
+/* Five tabs must fit side by side on a narrow iPhone. */
+.shell-nav button {
+  min-width: 0;
+  padding: 0 0.25rem;
+  font-size: 0.9rem;
+}
+
+@media (min-width: 768px) {
+  .shell-nav button {
+    padding: 0 1rem;
+    font-size: 1rem;
   }
 }

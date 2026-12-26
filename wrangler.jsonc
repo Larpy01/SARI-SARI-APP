@@ -1,0 +1,12 @@
+{
+  // The app's static files (dist) and the API (server/src) are one Worker at one web address.
+  "name": "dark-bread-5bad",
+  "main": "server/src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // Only /api/* runs code. Every other path is a plain static file.
+    "run_worker_first": ["/api/*"],
+  },
+}

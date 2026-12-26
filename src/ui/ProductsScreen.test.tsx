@@ -96,3 +96,127 @@ describe('ProductsScreen', () => {
     expect(screen.getByLabelText(`${t('product.optionPrice')} 1`)).toBeEnabled()
   })
 })
+
+describe('ProductForm sell options', () => {
+  async function openNewProduct(user: User, ctx: Ctx = owner) {
+    render(<ProductsScreen ctx={ctx} />)
+    await user.click(screen.getByRole('button', { name: t('product.add') }))
+    await user.type(screen.getByLabelText(t('product.name')), 'Coke 1.5L')
+  }
+
+  it('says which option is missing a price', async () => {
+    const user = userEvent.setup()
+    await openNewProduct(user)
+    await user.click(screen.getByRole('button', { name: t('product.save') }))
+    expect(await screen.findByText(t('product.optionNeedsPrice', { n: 1 }))).toBeInTheDocument()
+    expect(await db.events.count()).toBe(0)
+  })
+
+  it('says which option is missing a name', async () => {
+    const user = userEvent.setup()
+    await openNewProduct(user)
+    await user.type(screen.getByLabelText(`${t('product.optionPrice')} 1`), '75')
+    await user.click(screen.getByRole('button', { name: t('product.addOption') }))
+    await user.click(screen.getByRole('button', { name: t('product.save') }))
+    expect(await screen.findByText(t('product.optionNeedsName', { n: 2 }))).toBeInTheDocument()
+  })
+
+  it('says when pieces is not a whole number', async () => {
+    const user = userEvent.setup()
+    await openNewProduct(user)
+    await user.type(screen.getByLabelText(`${t('product.optionPrice')} 1`), '75')
+    const pieces = screen.getByLabelText(`${t('product.optionPieces')} 1`)
+    await user.clear(pieces)
+    await user.type(pieces, '0')
+    await user.click(screen.getByRole('button', { name: t('product.save') }))
+    expect(await screen.findByText(t('product.optionNeedsPieces', { n: 1 }))).toBeInTheDocument()
+  })
+
+  it('removes an extra option, then saves', async () => {
+    const user = userEvent.setup()
+    await openNewProduct(user)
+    await user.type(screen.getByLabelText(`${t('product.optionPrice')} 1`), '75')
+    await user.click(screen.getByRole('button', { name: t('product.addOption') }))
+    expect(screen.getByLabelText(`${t('product.optionLabel')} 2`)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: t('product.removeOption', { n: 2 }) }))
+    expect(screen.queryByLabelText(`${t('product.optionLabel')} 2`)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: t('product.save') }))
+    await screen.findByText('₱75.00')
+    const [saved] = await db.products.toArray()
+    expect(saved.sellOptions).toHaveLength(1)
+  })
+
+  it('offers no remove button when there is only one option', async () => {
+    const user = userEvent.setup()
+    await openNewProduct(user)
+    expect(
+      screen.queryByRole('button', { name: t('product.removeOption', { n: 1 }) }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('does not let a cashier remove an option from an existing product', async () => {
+    await saveProduct(owner, {
+      ...coke,
+      sellOptions: [
+        { id: 'o1', label: 'Bottle', pieces: 1, priceCentavos: 7500 },
+        { id: 'o2', label: 'Case', pieces: 12, priceCentavos: 80000 },
+      ],
+    })
+    const user = userEvent.setup()
+    render(<ProductsScreen ctx={cashier} />)
+    const row = (await screen.findByText('Coke 1.5L')).closest('li') as HTMLElement
+    await user.click(within(row).getByRole('button', { name: new RegExp(t('product.edit')) }))
+    expect(screen.getByRole('button', { name: t('product.removeOption', { n: 2 }) })).toBeDisabled()
+  })
+})
+
+describe('ProductForm category', () => {
+  it('is a dropdown, and the chosen category is saved', async () => {
+    const user = userEvent.setup()
+    render(<ProductsScreen ctx={owner} />)
+    await user.click(screen.getByRole('button', { name: t('product.add') }))
+    const category = screen.getByLabelText(t('product.category'))
+    expect(category.tagName).toBe('SELECT')
+    await user.type(screen.getByLabelText(t('product.name')), 'Coke 1.5L')
+    await user.selectOptions(category, t('category.softdrinks'))
+    await user.type(screen.getByLabelText(`${t('product.optionPrice')} 1`), '75')
+    await user.click(screen.getByRole('button', { name: t('product.save') }))
+    await screen.findByText('₱75.00')
+    const [saved] = await db.products.toArray()
+    expect(saved.category).toBe('softdrinks')
+  })
+
+  it('leaves the category empty when none is chosen', async () => {
+    const user = userEvent.setup()
+    render(<ProductsScreen ctx={owner} />)
+    await user.click(screen.getByRole('button', { name: t('product.add') }))
+    await user.type(screen.getByLabelText(t('product.name')), 'Mystery')
+    await user.type(screen.getByLabelText(`${t('product.optionPrice')} 1`), '10')
+    await user.click(screen.getByRole('button', { name: t('product.save') }))
+    await screen.findByText('₱10.00')
+    expect((await db.products.toArray())[0].category).toBeUndefined()
+  })
+
+  it('keeps an older typed category visible when editing', async () => {
+    await saveProduct(owner, { ...coke, category: 'Drinks' })
+    const user = userEvent.setup()
+    render(<ProductsScreen ctx={owner} />)
+    const row = (await screen.findByText('Coke 1.5L')).closest('li') as HTMLElement
+    await user.click(within(row).getByRole('button', { name: new RegExp(t('product.edit')) }))
+    expect(screen.getByLabelText(t('product.category'))).toHaveValue('Drinks')
+  })
+
+  it('accepts a price typed as 12.5 or ₱1,250.50', async () => {
+    const user = userEvent.setup()
+    render(<ProductsScreen ctx={owner} />)
+    await user.click(screen.getByRole('button', { name: t('product.add') }))
+    await user.type(screen.getByLabelText(t('product.name')), 'Rice sack')
+    await user.type(screen.getByLabelText(`${t('product.optionPrice')} 1`), '₱1,250.50')
+    await user.type(screen.getByLabelText(t('product.cost')), '12.5')
+    await user.click(screen.getByRole('button', { name: t('product.save') }))
+    await screen.findByText('₱1,250.50')
+    const [saved] = await db.products.toArray()
+    expect(saved.sellOptions[0].priceCentavos).toBe(125050)
+    expect(saved.costCentavos).toBe(1250)
+  })
+})

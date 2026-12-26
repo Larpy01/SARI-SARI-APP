@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { saveProduct, type Ctx } from '../commands'
 import type { ProductRow } from '../db/schema'
+import { CATEGORY_KEYS, isCategoryKey } from '../domain/categories'
 import { newId } from '../domain/ids'
 import { pesosToCentavos } from '../domain/money'
 import { can } from '../domain/permissions'
@@ -51,6 +52,12 @@ export default function ProductForm({
   const [options, setOptions] = useState<OptionDraft[]>(() => draftsFrom(product))
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const errorRef = useRef<HTMLParagraphElement>(null)
+
+  // On a phone the form is long, so bring the message into view.
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView?.({ block: 'center' })
+  }, [error])
 
   const setOption = (index: number, change: Partial<OptionDraft>) =>
     setOptions((all) => all.map((o, i) => (i === index ? { ...o, ...change } : o)))
@@ -71,22 +78,15 @@ export default function ProductForm({
     if (!name.trim()) return setError(t('product.nameRequired'))
 
     const sellOptions = []
-    for (const o of options) {
-      const priceCentavos = pesosToCentavos(o.price)
-      if (
-        !o.label.trim() ||
-        !/^\d+$/.test(o.pieces) ||
-        Number(o.pieces) < 1 ||
-        priceCentavos === null
-      ) {
-        return setError(t('product.optionInvalid'))
+    for (const [index, o] of options.entries()) {
+      const n = index + 1
+      if (!o.label.trim()) return setError(t('product.optionNeedsName', { n }))
+      if (!/^\d+$/.test(o.pieces) || Number(o.pieces) < 1) {
+        return setError(t('product.optionNeedsPieces', { n }))
       }
-      sellOptions.push({
-        id: o.id,
-        label: o.label.trim(),
-        pieces: Number(o.pieces),
-        priceCentavos,
-      })
+      const priceCentavos = pesosToCentavos(o.price)
+      if (priceCentavos === null) return setError(t('product.optionNeedsPrice', { n }))
+      sellOptions.push({ id: o.id, label: o.label.trim(), pieces: Number(o.pieces), priceCentavos })
     }
     const costCentavos = cost.trim() === '' ? null : pesosToCentavos(cost)
     if ((cost.trim() !== '' && costCentavos === null) || !/^\d+$/.test(reorder)) {
@@ -128,13 +128,30 @@ export default function ProductForm({
       </label>
       <label>
         {t('product.category')}
-        <input value={category} onChange={(e) => setCategory(e.target.value)} />
+        <select value={category} onChange={(e) => setCategory(e.target.value)}>
+          <option value="">{t('category.none')}</option>
+          {/* A category typed in an older version stays selectable instead of disappearing. */}
+          {category !== '' && !isCategoryKey(category) && (
+            <option value={category}>{category}</option>
+          )}
+          {CATEGORY_KEYS.map((key) => (
+            <option key={key} value={key}>
+              {t(`category.${key}`)}
+            </option>
+          ))}
+        </select>
       </label>
       <label>
         {t('product.barcodes')}
         <input value={barcodes} onChange={(e) => setBarcodes(e.target.value)} />
       </label>
 
+      <div className="option-row option-head" aria-hidden="true">
+        <span>{t('product.optionLabel')}</span>
+        <span>{t('product.optionPieces')}</span>
+        <span>{t('product.optionPrice')}</span>
+        <span />
+      </div>
       {options.map((o, i) => (
         <div className="option-row" key={o.id}>
           <input
@@ -155,6 +172,19 @@ export default function ProductForm({
             disabled={priceLocked}
             onChange={(e) => setOption(i, { price: e.target.value })}
           />
+          {options.length > 1 ? (
+            <button
+              type="button"
+              className="icon-button"
+              aria-label={t('product.removeOption', { n: i + 1 })}
+              disabled={priceLocked}
+              onClick={() => setOptions((all) => all.filter((_, index) => index !== i))}
+            >
+              ×
+            </button>
+          ) : (
+            <span />
+          )}
         </div>
       ))}
       <button
@@ -202,7 +232,7 @@ export default function ProductForm({
       {photoNote && <p>{photoNote}</p>}
 
       {error && (
-        <p role="alert" className="error">
+        <p role="alert" className="error" ref={errorRef}>
           {error}
         </p>
       )}

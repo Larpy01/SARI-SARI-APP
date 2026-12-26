@@ -1,15 +1,57 @@
 import { useEffect, useMemo, useState } from 'react'
+import { createApiClient, type ApiClient } from './api/client'
+import { createTokenHolder } from './api/token'
 import { openStoreDbSafely } from './db/safeOpen'
 import type { StoreDb } from './db/schema'
 import { t } from './i18n/t'
-import { useSession } from './session'
+import { useSession } from './session/context'
+import { SessionProvider } from './session/SessionProvider'
+import SetupScreen from './ui/SetupScreen'
 import Shell from './ui/Shell'
+import SignInScreen from './ui/SignInScreen'
 
 type OpenState = { db: StoreDb } | { error: string } | null
 
-export default function App({ open }: { open?: () => StoreDb }) {
-  const user = useSession()
+/** Decides what to show: the app when signed in, otherwise the sign-in or first-owner screen. */
+function Gate({ db }: { db: StoreDb }) {
+  const session = useSession()
+  const userId = session.status === 'signedIn' ? session.user.id : null
+  const role = session.status === 'signedIn' ? session.user.role : null
+  const ctx = useMemo(
+    () => (userId && role ? { db, user: { id: userId, role } } : null),
+    [db, userId, role],
+  )
+
+  if (session.status === 'loading') return <p className="screen">{t('session.loading')}</p>
+  if (session.status === 'signedOut') {
+    return session.needsSetup ? (
+      <SetupScreen session={session} />
+    ) : (
+      <SignInScreen session={session} />
+    )
+  }
+  return (
+    <>
+      {session.rejected && (
+        <p className="banner">
+          {t('session.rejected')}{' '}
+          <button type="button" onClick={() => void session.signOut()}>
+            {t('session.signInAgain')}
+          </button>
+        </p>
+      )}
+      {ctx && <Shell ctx={ctx} />}
+    </>
+  )
+}
+
+export default function App({ open, api: apiOverride }: { open?: () => StoreDb; api?: ApiClient }) {
   const [state, setState] = useState<OpenState>(null)
+  const [token] = useState(createTokenHolder)
+  const api = useMemo(
+    () => apiOverride ?? createApiClient({ getToken: token.get }),
+    [apiOverride, token],
+  )
 
   useEffect(() => {
     let cancelled = false
@@ -21,8 +63,6 @@ export default function App({ open }: { open?: () => StoreDb }) {
     }
   }, [open])
 
-  const ctx = useMemo(() => (state && 'db' in state ? { db: state.db, user } : null), [state, user])
-
   return (
     <>
       <header className="app-header">
@@ -33,7 +73,11 @@ export default function App({ open }: { open?: () => StoreDb }) {
           {state.error}
         </p>
       )}
-      {ctx && <Shell ctx={ctx} />}
+      {state && 'db' in state && (
+        <SessionProvider db={state.db} api={api} onTokenChange={token.set}>
+          <Gate db={state.db} />
+        </SessionProvider>
+      )}
     </>
   )
 }

@@ -330,7 +330,7 @@ export default function SellScreen({ ctx }: { ctx: Ctx }) {
         )}
         <button
           type="button"
-          className="primary"
+          className="primary pay-button"
           disabled={cart.length === 0 || pending}
           onClick={onPay}
         >
