@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { AuthUser } from '../api/types'
 import { LANGUAGES, setLanguage, t, useLanguage } from '../i18n/t'
 import NavIcon from './NavIcon'
+import ThemeSwitch from './ThemeSwitch'
 
 /** The signed-in person at the bottom of the sidebar, with Settings and Sign out. */
 export default function AccountMenu({
@@ -59,6 +60,7 @@ export default function AccountMenu({
               {t(`nav.${page}`)}
             </button>
           ))}
+          <ThemeSwitch className="phone-only" />
           <div className="languages" role="group" aria-label={t('lang.title')}>
             <p>{t('lang.title')}</p>
             {LANGUAGES.map(({ id, name }) => (

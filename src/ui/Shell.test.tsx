@@ -100,6 +100,24 @@ describe('Shell', () => {
     expect(screen.getByRole('button', { name: 'Sell' })).toBeInTheDocument()
   })
 
+  it('switches dark mode on and off', async () => {
+    const user = userEvent.setup()
+    render(<Shell ctx={ctx} persist={async () => true} />)
+    const toggle = screen.getByRole('switch', { name: t('theme.dark') })
+    await user.click(toggle)
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    await user.click(toggle)
+    expect(document.documentElement.dataset.theme).toBe('light')
+  })
+
+  it('searches products from the sidebar', async () => {
+    const user = userEvent.setup()
+    render(<Shell ctx={ctx} persist={async () => true} />)
+    await user.click(screen.getByRole('button', { name: t('nav.stock') }))
+    await user.type(screen.getByRole('searchbox', { name: t('nav.search') }), 'coke{Enter}')
+    expect(await screen.findByRole('searchbox', { name: t('sell.search') })).toHaveValue('coke')
+  })
+
   it('collapses and expands the sidebar', async () => {
     const user = userEvent.setup()
     render(<Shell ctx={ctx} persist={async () => true} />)

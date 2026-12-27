@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
   adjustStock,
@@ -173,6 +173,44 @@ describe('SellScreen', () => {
       expect.stringContaining(t('stock.soldOut')),
     )
     await waitFor(async () => expect(await tile('Coke 1.5L')).toBeDisabled())
+  })
+
+  it('shows the receipt with the same details as the sale', async () => {
+    const user = userEvent.setup()
+    render(<SellScreen ctx={cashier} />)
+    await user.click(await tile('Coke 1.5L'))
+    await user.click(payButton())
+    await screen.findByText(t('pay.newSale'))
+    const dialog = screen.getByRole('dialog', { name: t('pay.receipt') })
+    expect(dialog).toHaveTextContent('Coke 1.5L')
+    // The products stay on the screen behind the receipt.
+    expect(screen.getByLabelText(t('sell.search'))).toBeInTheDocument()
+    for (const label of [t('report.receipt'), t('sales.date'), t('sales.payment'), t('sales.item')])
+      expect(screen.getAllByText(label).length).toBeGreaterThan(0)
+  })
+
+  it('hides View cart while the cart is on screen', async () => {
+    let report: (visible: boolean) => void = () => {}
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+          report = (visible) => callback([{ isIntersecting: visible }])
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+    const user = userEvent.setup()
+    render(<SellScreen ctx={cashier} />)
+    await user.click(await tile('Coke 1.5L'))
+    const name = t('sell.viewCart', { n: 1, total: '₱75.00' })
+    expect(screen.getByRole('button', { name })).toBeInTheDocument()
+    act(() => report(true))
+    expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    act(() => report(false))
+    expect(screen.getByRole('button', { name })).toBeInTheDocument()
+    vi.unstubAllGlobals()
   })
 
   it('requires a reference for GCash / Maya and records nothing without it', async () => {

@@ -8,21 +8,15 @@ import {
   type PaymentInput,
 } from '../commands'
 import { availablePieces } from '../db/projections'
-import type { ProductRow } from '../db/schema'
+import type { ProductRow, SaleRow } from '../db/schema'
 import type { SellOption } from '../domain/events'
 import { newId } from '../domain/ids'
 import { formatPeso, pesosToCentavos } from '../domain/money'
 import { t } from '../i18n/t'
+import Modal from './Modal'
+import SaleSummary from './SaleSummary'
 import { useCart, type CartItem, type CartState } from './useCart'
 import { useProductPhoto } from './useProductPhoto'
-
-interface Receipt {
-  receiptNo: string
-  lines: { text: string; totalCentavos: number }[]
-  totalCentavos: number
-  paidCentavos: number
-  changeCentavos: number
-}
 
 type Wallet = 'gcash' | 'maya' | 'other'
 
@@ -39,7 +33,16 @@ function ProductPhoto({ ctx, product }: { ctx: Ctx; product: ProductRow }) {
 const sameLine = (a: CartItem, productId: string, optionId: string) =>
   a.productId === productId && a.optionId === optionId
 
-export default function SellScreen({ ctx, cartState }: { ctx: Ctx; cartState?: CartState }) {
+export default function SellScreen({
+  ctx,
+  cartState,
+  initialSearch = '',
+}: {
+  ctx: Ctx
+  cartState?: CartState
+  /** Text typed in the sidebar search. */
+  initialSearch?: string
+}) {
   const products = useLiveQuery(
     async () => (await ctx.db.products.orderBy('name').toArray()).filter((p) => p.active),
     [ctx.db],
@@ -50,7 +53,7 @@ export default function SellScreen({ ctx, cartState }: { ctx: Ctx; cartState?: C
   )
   const allowZero = useLiveQuery(() => getAllowSellAtZero(ctx.db), [ctx.db])
   const [notice, setNotice] = useState('')
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(initialSearch)
   const searchInput = useRef<HTMLInputElement>(null)
 
   // Focus the search box for keyboards and scanners, but do not pop up the phone keyboard.
@@ -64,7 +67,19 @@ export default function SellScreen({ ctx, cartState }: { ctx: Ctx; cartState?: C
   const { cart, setCart, requestId, setRequestId } = cartState ?? ownCart
   const ageDialog = useRef<HTMLDialogElement>(null)
   const cartHeading = useRef<HTMLHeadingElement>(null)
-  const receiptHeading = useRef<HTMLHeadingElement>(null)
+  const [cartColumn, setCartColumn] = useState<HTMLDivElement | null>(null)
+  const [cartInView, setCartInView] = useState(false)
+
+  useEffect(() => {
+    if (!cartColumn || typeof IntersectionObserver === 'undefined') return
+    // The bottom 140px is covered by the tabs and the button, so it does not count as seen.
+    const observer = new IntersectionObserver(
+      ([entry]) => setCartInView(entry.isIntersecting),
+      { rootMargin: '0px 0px -140px 0px' },
+    )
+    observer.observe(cartColumn)
+    return () => observer.disconnect()
+  }, [cartColumn])
   const [method, setMethod] = useState<'cash' | 'online'>('cash')
   const [tendered, setTendered] = useState('')
   const [wallet, setWallet] = useState<Wallet>('gcash')
@@ -73,7 +88,7 @@ export default function SellScreen({ ctx, cartState }: { ctx: Ctx; cartState?: C
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   const pendingRef = useRef(false)
-  const [receipt, setReceipt] = useState<Receipt | null>(null)
+  const [receipt, setReceipt] = useState<SaleRow | null>(null)
 
   const quickTender = [20, 50, 100, 200, 500, 1000]
 
@@ -89,9 +104,6 @@ export default function SellScreen({ ctx, cartState }: { ctx: Ctx; cartState?: C
     else dialog.setAttribute('open', '')
   }, [askAge])
 
-  useEffect(() => {
-    if (receipt) receiptHeading.current?.focus()
-  }, [receipt])
 
   if (!products) return null
   const byId = new Map(products.map((p) => [p.productId, p]))
@@ -154,34 +166,18 @@ export default function SellScreen({ ctx, cartState }: { ctx: Ctx; cartState?: C
     setError('')
     try {
       let payment: PaymentInput
-      let paidCentavos = totalCentavos
       if (method === 'cash') {
         const tenderedCentavos = tendered.trim() === '' ? totalCentavos : pesosToCentavos(tendered)
         if (tenderedCentavos === null) throw new Error(t('pay.cashInvalid'))
         if (tenderedCentavos < totalCentavos) throw new Error(t('pay.cashTooLow'))
         payment = { method: 'cash', tenderedCentavos }
-        paidCentavos = tenderedCentavos
       } else {
         if (!reference.trim()) throw new Error(t('pay.referenceRequired'))
         payment = { method: 'online', wallet, reference }
       }
       const result = await checkout(ctx, { requestId, lines: cart, payment })
-      setReceipt({
-        receiptNo: result.receiptNo,
-        lines: cart.flatMap((item) => {
-          const found = lookup(item)
-          if (!found) return []
-          return [
-            {
-              text: `${item.qty} × ${lineName(found.product, found.option)}`,
-              totalCentavos: found.option.priceCentavos * item.qty,
-            },
-          ]
-        }),
-        totalCentavos,
-        paidCentavos,
-        changeCentavos: result.changeCentavos,
-      })
+      // Read back what was saved, so the receipt matches the sale details exactly.
+      setReceipt((await ctx.db.sales.get(result.saleId)) ?? null)
       setCart([])
       setRequestId(null)
       setTendered('')
@@ -214,38 +210,6 @@ export default function SellScreen({ ctx, cartState }: { ctx: Ctx; cartState?: C
     // Only the confirm button in the dialog may continue an age-restricted sale.
     if (cart.some((item) => byId.get(item.productId)?.ageRestricted)) return setAskAge(true)
     void pay()
-  }
-
-  if (receipt) {
-    return (
-      <section className="screen">
-        <h2 ref={receiptHeading} tabIndex={-1}>
-          {t('pay.receipt')}
-        </h2>
-        <p>{receipt.receiptNo}</p>
-        <ul className="list">
-          {receipt.lines.map((line, i) => (
-            <li key={i}>
-              <span className="grow">{line.text}</span>
-              <span>{formatPeso(line.totalCentavos)}</span>
-            </li>
-          ))}
-        </ul>
-        <p>
-          {t('sell.total')}: <strong>{formatPeso(receipt.totalCentavos)}</strong>
-        </p>
-        <p>
-          {t('pay.paid')}: {formatPeso(receipt.paidCentavos)}
-        </p>
-        <p>
-          {t('pay.change')}:{' '}
-          <span data-testid="receipt-change">{formatPeso(receipt.changeCentavos)}</span>
-        </p>
-        <button type="button" className="primary" onClick={() => setReceipt(null)}>
-          {t('pay.newSale')}
-        </button>
-      </section>
-    )
   }
 
   const needle = search.trim().toLowerCase()
@@ -322,7 +286,7 @@ export default function SellScreen({ ctx, cartState }: { ctx: Ctx; cartState?: C
         </div>
       </div>
 
-      <div>
+      <div ref={setCartColumn}>
         <h2 ref={cartHeading} tabIndex={-1}>
           {t('sell.cart')}
         </h2>
@@ -466,7 +430,7 @@ export default function SellScreen({ ctx, cartState }: { ctx: Ctx; cartState?: C
         </button>
       </div>
 
-      {cart.length > 0 && (
+      {cart.length > 0 && !cartInView && (
         <button
           type="button"
           className="primary cart-jump"
@@ -477,6 +441,18 @@ export default function SellScreen({ ctx, cartState }: { ctx: Ctx; cartState?: C
         >
           {t('sell.viewCart', { n: itemCount, total: formatPeso(totalCentavos) })}
         </button>
+      )}
+
+      {receipt && (
+        <Modal labelledBy="receipt-title" onClose={() => setReceipt(null)}>
+          <h2 id="receipt-title">{t('pay.receipt')}</h2>
+          <SaleSummary sale={receipt} />
+          <div className="actions">
+            <button type="button" className="primary" onClick={() => setReceipt(null)}>
+              {t('pay.newSale')}
+            </button>
+          </div>
+        </Modal>
       )}
     </section>
   )

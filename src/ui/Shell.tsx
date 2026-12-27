@@ -1,5 +1,7 @@
-import { useContext, useEffect, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useContext, useEffect, useRef, useState } from 'react'
 import type { Ctx } from '../commands'
+import { availablePieces } from '../db/projections'
 import { requestPersistence } from '../db/safeOpen'
 import { can } from '../domain/permissions'
 import { t, type LabelKey } from '../i18n/t'
@@ -15,6 +17,7 @@ import SellScreen from './SellScreen'
 import SettingsScreen from './SettingsScreen'
 import StockScreen from './StockScreen'
 import SyncBadge from './SyncBadge'
+import ThemeSwitch from './ThemeSwitch'
 import { useCart } from './useCart'
 
 type Tab = 'sell' | 'products' | 'stock' | 'sales' | 'overview' | 'reports' | 'settings'
@@ -60,6 +63,28 @@ export default function Shell({
     }
   }
 
+  const lowCount = useLiveQuery(async () => {
+    const stock = new Map((await ctx.db.stock.toArray()).map((r) => [r.productId, r]))
+    return (await ctx.db.products.toArray()).filter(
+      (p) => p.active && availablePieces(stock.get(p.productId)) <= p.reorderLevel,
+    ).length
+  }, [ctx.db])
+
+  // The sidebar search opens Sell with the words filled in.
+  const [find, setFind] = useState('')
+  const [asked, setAsked] = useState({ text: '', n: 0 })
+  const findInput = useRef<HTMLInputElement>(null)
+  const focusFind = useRef(false)
+  useEffect(() => {
+    if (!collapsed && focusFind.current) findInput.current?.focus()
+    focusFind.current = false
+  }, [collapsed])
+
+  function go(next: Tab) {
+    setTab(next)
+    setAsked((now) => ({ text: '', n: now.n }))
+  }
+
   // Signed in, Settings lives in the account menu. Overview and Reports are for the owner.
   const visible = tabs.filter(({ id }) => {
     if (id === 'settings') return !signedIn
@@ -81,15 +106,55 @@ export default function Shell({
   return (
     <div className={collapsed ? 'shell collapsed' : 'shell'}>
       <nav className="shell-nav" aria-label={t('nav.label')}>
-        <button
-          type="button"
-          className="collapse-toggle"
-          aria-expanded={!collapsed}
-          aria-label={collapsed ? t('nav.expand') : t('nav.collapse')}
-          onClick={toggleSidebar}
-        >
-          <NavIcon name={collapsed ? 'expand' : 'collapse'} />
-        </button>
+        <div className="brand">
+          <span className="logo" aria-hidden="true">
+            <NavIcon name="store" />
+          </span>
+          <span className="brand-name">{t('app.title')}</span>
+          <button
+            type="button"
+            className="collapse-toggle"
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? t('nav.expand') : t('nav.collapse')}
+            onClick={toggleSidebar}
+          >
+            <NavIcon name={collapsed ? 'expand' : 'collapse'} />
+          </button>
+        </div>
+        {collapsed ? (
+          <button
+            type="button"
+            className="find-button"
+            aria-label={t('nav.search')}
+            onClick={() => {
+              focusFind.current = true
+              toggleSidebar()
+            }}
+          >
+            <NavIcon name="search" />
+          </button>
+        ) : (
+          <form
+            className="find"
+            role="search"
+            onSubmit={(e) => {
+              e.preventDefault()
+              setTab('sell')
+              setAsked((now) => ({ text: find.trim(), n: now.n + 1 }))
+              setFind('')
+            }}
+          >
+            <NavIcon name="search" />
+            <input
+              ref={findInput}
+              type="search"
+              aria-label={t('nav.search')}
+              placeholder={t('nav.searchShort')}
+              value={find}
+              onChange={(e) => setFind(e.target.value)}
+            />
+          </form>
+        )}
         {visible.map(({ id, label }) => (
           <button
             key={id}
@@ -97,26 +162,43 @@ export default function Shell({
             aria-current={tab === id ? 'page' : undefined}
             className={id === 'overview' || id === 'reports' ? 'wide-tab' : undefined}
             title={collapsed ? t(label) : undefined}
-            onClick={() => setTab(id)}
+            aria-describedby={id === 'stock' && lowCount ? 'low-count' : undefined}
+            onClick={() => go(id)}
           >
             <NavIcon name={id} />
             <span className="nav-label">{t(label)}</span>
+            {id === 'stock' && !!lowCount && (
+              <span className="count" aria-hidden="true">
+                {lowCount}
+              </span>
+            )}
           </button>
         ))}
+        {!!lowCount && (
+          <span id="low-count" className="visually-hidden">
+            {t('report.lowStock')}: {lowCount}
+          </span>
+        )}
         {session?.status === 'signedIn' && (
           <AccountMenu
             user={session.user}
             current={tab === 'settings' || tab === 'overview' || tab === 'reports'}
             pages={owner ? ['overview', 'reports', 'settings'] : ['settings']}
-            onOpen={setTab}
+            onOpen={go}
             onSignOut={() => void session.signOut()}
           />
         )}
+        <ThemeSwitch className="rail-switch" />
       </nav>
       <main className="shell-main">
         <SyncBadge db={ctx.db} />
         {persistent === false && <StorageWarning />}
-        {tab === 'sell' && <SellScreen ctx={ctx} cartState={cartState} />}
+        {tab === 'sell' && <SellScreen
+            key={asked.n}
+            ctx={ctx}
+            cartState={cartState}
+            initialSearch={asked.text}
+          />}
         {tab === 'products' && <ProductsScreen ctx={ctx} />}
         {tab === 'stock' && <StockScreen ctx={ctx} />}
         {tab === 'sales' && <SalesList ctx={ctx} />}

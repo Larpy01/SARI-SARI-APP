@@ -1,5 +1,5 @@
 import type { SaleRow } from '../db/schema'
-import { addDays, summarize } from './summary'
+import { addDays, percentChange, runningByHour, summarize } from './summary'
 
 const sale = (over: Partial<SaleRow>): SaleRow => ({
   id: 's1',
@@ -49,5 +49,21 @@ describe('summarize', () => {
   it('moves dates across a month and year end', () => {
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
     expect(addDays('2026-03-01', -1)).toBe('2026-02-28')
+  })
+})
+
+describe('comparisons', () => {
+  it('gives the percent change, and nothing when there is no earlier figure', () => {
+    expect(percentChange(150, 100)).toBe(50)
+    expect(percentChange(50, 100)).toBe(-50)
+    expect(percentChange(100, 0)).toBeNull()
+  })
+
+  it('adds up sales hour by hour', () => {
+    const hours = [
+      { key: '08', totalCentavos: 100, count: 1 },
+      { key: '10', totalCentavos: 50, count: 1 },
+    ]
+    expect(runningByHour(hours, 8, 11)).toEqual([100, 100, 150, 150])
   })
 })

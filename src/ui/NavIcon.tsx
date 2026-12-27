@@ -7,8 +7,12 @@ const paths = {
     'M4 7h10M18 7h2M14 5v4h4V5zM4 17h2M10 17h10M6 15v4h4v-4z',
   overview: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   reports: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7',
-  collapse: 'M4 4h16v16H4zM10 4v16M17 9l-3 3 3 3',
-  expand: 'M4 4h16v16H4zM10 4v16M14 9l3 3-3 3',
+  collapse: 'M15 6l-6 6 6 6',
+  expand: 'M9 6l6 6-6 6',
+  search: 'M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4',
+  sun: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19',
+  moon: 'M20 14.5A8 8 0 119.5 4a6.5 6.5 0 0010.5 10.5z',
+  store: 'M4 10v10h16V10M3 10l2-6h14l2 6a3 3 0 01-6 0 3 3 0 01-6 0 3 3 0 01-6 0zM10 20v-5h4v5',
   signOut: 'M10 4H5v16h5M15 8l4 4-4 4M19 12H9',
 }
 

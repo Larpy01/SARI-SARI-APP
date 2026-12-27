@@ -117,3 +117,32 @@ export function summarize(
     voided: inRange.filter((s) => s.voidedAt),
   }
 }
+
+const manilaTime = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Manila',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+/** The store clock time (HH:mm) of a UTC ISO time. */
+export const storeTime = (iso: string): string => manilaTime.format(new Date(iso))
+
+/** Whole percent change, or null when there is nothing earlier to compare with. */
+export function percentChange(now: number, before: number): number | null {
+  return before === 0 ? null : Math.round(((now - before) / before) * 100)
+}
+
+/** Running total of the day's sales at the end of each hour from `first` to `last`. */
+export function runningByHour(byHour: Bucket[], first: number, last: number): number[] {
+  let sum = 0
+  const totals: number[] = []
+  for (let hour = 0; hour <= last; hour++) {
+    sum += byHour.find((b) => Number(b.key) === hour)?.totalCentavos ?? 0
+    if (hour >= first) totals.push(sum)
+  }
+  return totals
+}
+
+/** The store clock time (HH:mm) right now. */
+export const storeTimeNow = (): string => storeTime(new Date().toISOString())
