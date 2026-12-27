@@ -1,41 +1,10 @@
 Changed or added files (copy them over your project, same paths):
-.gitignore
-docs/plan-2a-your-steps-tasks-8-11.md
-package-lock.json
+README.md
+docs/forgot-password.md
 package.json
-server/scripts/dev-server.ts
-server/src/clientContract.test.ts
-server/test/pgliteDb.ts
+server/scripts/reset-owner.ts
+server/src/recovery.test.ts
+server/src/recovery.ts
 server/tsconfig.json
-src/App.test.tsx
-src/App.tsx
-src/api/client.test.ts
-src/api/client.ts
-src/api/deviceName.ts
-src/api/token.ts
-src/api/types.ts
-src/i18n/en.ts
-src/session/SessionProvider.test.tsx
-src/session/SessionProvider.tsx
-src/session/context.ts
-src/session/store.test.ts
-src/session/store.ts
-src/test/fakeApi.ts
-src/ui/AccountPanel.test.tsx
-src/ui/AccountPanel.tsx
-src/ui/DevicesPanel.test.tsx
-src/ui/DevicesPanel.tsx
-src/ui/SettingsScreen.test.tsx
-src/ui/SettingsScreen.tsx
-src/ui/SetupScreen.tsx
-src/ui/Shell.test.tsx
-src/ui/Shell.tsx
-src/ui/SignInScreen.tsx
-src/ui/UsersPanel.test.tsx
-src/ui/UsersPanel.tsx
-src/ui/apiMessage.ts
-src/ui/ui.css
-vite.config.ts
 
 Deleted files (delete these from your project):
-src/session.ts

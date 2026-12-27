@@ -52,6 +52,12 @@ export default function SellScreen({ ctx }: { ctx: Ctx }) {
     [ctx.db],
   )
   const [search, setSearch] = useState('')
+  const searchInput = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    searchInput.current?.focus()
+  }, [])
+
   const [cart, setCart] = useState<CartItem[]>([])
   const [requestId, setRequestId] = useState<string | null>(null)
   const [method, setMethod] = useState<'cash' | 'online'>('cash')
@@ -63,6 +69,8 @@ export default function SellScreen({ ctx }: { ctx: Ctx }) {
   const [pending, setPending] = useState(false)
   const pendingRef = useRef(false)
   const [receipt, setReceipt] = useState<Receipt | null>(null)
+
+  const quickTender = [50, 100, 200, 500]
 
   if (!products) return null
   const byId = new Map(products.map((p) => [p.productId, p]))
@@ -209,6 +217,7 @@ export default function SellScreen({ ctx }: { ctx: Ctx }) {
     <section className="screen sell-layout">
       <div>
         <input
+          ref={searchInput}
           type="search"
           aria-label={t('sell.search')}
           placeholder={t('sell.search')}
@@ -243,38 +252,40 @@ export default function SellScreen({ ctx }: { ctx: Ctx }) {
           return (
             <div className="cart-line" key={`${item.productId}-${item.optionId}`}>
               <span className="grow">{name}</span>
-              <button
-                type="button"
-                aria-label={t('sell.decrease', { name })}
-                onClick={() => changeQty(item.productId, item.optionId, -1)}
-              >
-                −
-              </button>
-              <span data-testid={`qty-${item.productId}-${item.optionId}`}>{item.qty}</span>
-              <button
-                type="button"
-                aria-label={t('sell.increase', { name })}
-                onClick={() => changeQty(item.productId, item.optionId, 1)}
-              >
-                +
-              </button>
-              <span>{formatPeso(found.option.priceCentavos * item.qty)}</span>
+              <div className="qty-control">
+                <button
+                  type="button"
+                  aria-label={t('sell.decrease', { name })}
+                  onClick={() => changeQty(item.productId, item.optionId, -1)}
+                >
+                  −
+                </button>
+                <span data-testid={`qty-${item.productId}-${item.optionId}`}>{item.qty}</span>
+                <button
+                  type="button"
+                  aria-label={t('sell.increase', { name })}
+                  onClick={() => changeQty(item.productId, item.optionId, 1)}
+                >
+                  +
+                </button>
+              </div>
+              <span style={{ fontWeight: 600 }}>{formatPeso(found.option.priceCentavos * item.qty)}</span>
             </div>
           )
         })}
-        <p>
+        <p style={{ fontSize: '1.25rem' }}>
           {t('sell.total')}: <strong data-testid="cart-total">{formatPeso(totalCentavos)}</strong>
         </p>
 
         <h2>{t('pay.title')}</h2>
-        <div>
+        <div className="payment-toggle">
           <button
             type="button"
             className={method === 'cash' ? 'primary' : ''}
             onClick={() => setMethod('cash')}
           >
             {t('pay.cash')}
-          </button>{' '}
+          </button>
           <button
             type="button"
             className={method === 'online' ? 'primary' : ''}
@@ -284,14 +295,28 @@ export default function SellScreen({ ctx }: { ctx: Ctx }) {
           </button>
         </div>
         {method === 'cash' ? (
-          <label>
-            {t('pay.tendered')}
-            <input
-              inputMode="decimal"
-              value={tendered}
-              onChange={(e) => setTendered(e.target.value)}
-            />
-          </label>
+          <>
+            <label>
+              {t('pay.tendered')}
+              <input
+                inputMode="decimal"
+                value={tendered}
+                onChange={(e) => setTendered(e.target.value)}
+              />
+            </label>
+            <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
+              {quickTender.map((amt) => (
+                <button
+                  key={amt}
+                  type="button"
+                  style={{ flex: 1, minHeight: '40px' }}
+                  onClick={() => setTendered(amt.toString())}
+                >
+                  {amt}
+                </button>
+              ))}
+            </div>
+          </>
         ) : (
           <div className="form-grid">
             <label>
@@ -324,9 +349,9 @@ export default function SellScreen({ ctx }: { ctx: Ctx }) {
         )}
 
         {error && (
-          <p role="alert" className="error">
-            {error}
-          </p>
+          <div role="alert" className="dialog" style={{ borderColor: '#c62828', marginBottom: '1rem' }}>
+            <p className="error" style={{ margin: 0 }}>{error}</p>
+          </div>
         )}
         <button
           type="button"

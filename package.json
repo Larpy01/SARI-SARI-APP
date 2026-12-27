@@ -16,7 +16,9 @@
     "db:migrate": "node --env-file=.env server/scripts/migrate.mjs",
     "deploy": "npm run build && wrangler deploy",
     "dev:api": "wrangler dev",
-    "dev:server": "tsx server/scripts/dev-server.ts"
+    "dev:server": "tsx server/scripts/dev-server.ts",
+    "owner:reset": "tsx --env-file=.env server/scripts/reset-owner.ts",
+    "owner:reset:local": "tsx server/scripts/reset-owner.ts --local"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",

@@ -6,19 +6,29 @@ select {
   font-size: 1rem;
 }
 
+/* Design Tokens */
+:root {
+  --primary-color: #1b6ef3;
+  --bg-dark: #2a2a2a;
+  --text-light: #ffffff;
+  --border-light: #555;
+  --spacing-unit: 4px;
+}
+
 button {
   min-height: 48px;
-  padding: 0 1rem;
-  border-radius: 10px;
+  padding: 0 calc(var(--spacing-unit) * 4);
+  border-radius: calc(var(--spacing-unit) * 2.5);
   border: 1px solid #8884;
   cursor: pointer;
 }
 
 button.primary {
-  background: #1b6ef3;
-  border-color: #1b6ef3;
-  color: #fff;
+  background: var(--primary-color);
+  border-color: var(--primary-color);
+  color: var(--text-light);
 }
+
 
 button:disabled {
   opacity: 0.5;
@@ -121,30 +131,94 @@ input:not([type]) {
 
 button.tile {
   display: grid;
-  gap: 0.25rem;
+  gap: calc(var(--spacing-unit) * 1.25);
   justify-items: center;
-  padding: 0.5rem;
-  min-height: 120px;
+  padding: calc(var(--spacing-unit) * 3);
+  min-height: calc(var(--spacing-unit) * 35);
   text-align: center;
+  border-radius: calc(var(--spacing-unit) * 3);
+  border: 1px solid var(--border-light);
+  background: var(--bg-dark) !important;
+  transition: transform 0.1s, box-shadow 0.1s;
+  color: var(--text-light);
+}
+
+button.tile span,
+button.tile small {
+  color: var(--text-light);
+  display: block;
+  width: 100%;
+  font-weight: 600;
+}
+
+button.tile:active {
+  transform: scale(0.98);
+  background: #1a1a1a !important;
+}
+
+button.tile:hover {
+  box-shadow: 0 4px 12px rgba(0,0,0,0.5);
 }
 
 .tile img,
 .tile-initial {
-  width: 64px;
-  height: 64px;
-  border-radius: 10px;
+  width: calc(var(--spacing-unit) * 16);
+  height: calc(var(--spacing-unit) * 16);
+  border-radius: calc(var(--spacing-unit) * 2.5);
   object-fit: cover;
-  background: #8883;
+  background: #444;
   display: grid;
   place-items: center;
   font-size: 1.5rem;
+  color: var(--text-light);
+  border: 1px solid var(--border-light);
 }
 
+/* Cart and list styling */
 .cart-line {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid #eee;
+}
+
+.cart-line:last-child {
+  border-bottom: none;
+}
+
+.qty-control {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.25rem 0;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: 0.25rem;
+}
+
+.qty-control button {
+  min-height: 40px;
+  min-width: 40px;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid #1b6ef3;
+  color: #1b6ef3;
+  font-weight: 800;
+  font-size: 1.25rem;
+  display: grid;
+  place-items: center;
+}
+
+.qty-control button:active {
+  background: #1b6ef3;
+  color: #fff;
+}
+
+.qty-control span {
+  min-width: 2rem;
+  text-align: center;
+  font-weight: 600;
 }
 
 .dialog {
@@ -201,6 +275,26 @@ button.tile {
 
 .shell-nav button {
   flex: 1;
+  font-weight: 500;
+  transition: background-color 0.2s, color 0.2s;
+  border: 1px solid #1b6ef333;
+  background: #f8f9fa;
+  color: #555;
+  border-radius: 8px;
+}
+
+.shell-nav button[aria-current='page'] {
+  background: #1b6ef3;
+  color: white;
+  border-color: #1b6ef3;
+}
+
+.shell-nav button:hover {
+  background: #e9ecef;
+}
+
+.shell-nav button[aria-current='page']:hover {
+  background: #1861d3;
 }
 
 .shell-main {
@@ -261,8 +355,10 @@ button.tile {
   opacity: 0.85;
 }
 
-/* Phones: without minmax(0, ...) a grid column grows to fit its widest field, which pushed the whole
-   product form past the right edge of an iPhone. These rules keep every field inside the screen. */
+/* Search input with spacing */
+.sell-layout > div > input[type='search'] {
+  margin-bottom: 1.5rem;
+}
 .form-grid {
   grid-template-columns: minmax(0, 1fr);
   width: 100%;
@@ -309,16 +405,40 @@ button.tile {
   margin: 0;
 }
 
-/* Five tabs must fit side by side on a narrow iPhone. */
-.shell-nav button {
-  min-width: 0;
-  padding: 0 0.25rem;
-  font-size: 0.9rem;
+/* Payment method toggle buttons */
+.payment-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
 }
 
-@media (min-width: 768px) {
-  .shell-nav button {
-    padding: 0 1rem;
-    font-size: 1rem;
-  }
+.payment-toggle button {
+  width: 100%;
+  background: #f0f0f0;
+  border: 1px solid #ddd;
+  color: #333;
+}
+
+.payment-toggle button.primary {
+  background: #1b6ef3;
+  border-color: #1b6ef3;
+  color: #fff;
+}
+
+/* Enhanced input styling */
+input[type='text'],
+input[type='search'],
+input[type='number'],
+input:not([type]) {
+  min-height: 48px;
+  padding: 0 1rem;
+  border-radius: 12px;
+  border: 1px solid #ccc;
+  font-size: 1rem;
+}
+
+input:focus {
+  outline: 2px solid #1b6ef3;
+  border-color: transparent;
 }

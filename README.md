@@ -86,3 +86,8 @@ Try the API on your computer without deploying: copy `.dev.vars.example` to `.de
 - `npm test` runs the app tests and the server tests.
 - `npm run test:app` and `npm run test:server` run one half.
 - `npm run typecheck:server` checks the server code's types.
+
+## Forgot the owner's password
+
+Run `npm run owner:reset` (real store) or `npm run owner:reset:local` (test server). It lists the accounts,
+so it also helps if you forgot the username. See `docs/forgot-password.md`.
