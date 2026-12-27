@@ -4,8 +4,10 @@ import { getAllowSellAtZero, setAllowSellAtZero, voidSale, type Ctx } from '../c
 import type { SaleRow } from '../db/schema'
 import { formatPeso } from '../domain/money'
 import { can } from '../domain/permissions'
-import { businessDay } from '../domain/time'
+import { today as currentDay } from '../domain/time'
 import { t } from '../i18n/t'
+import { summarize } from '../reports/summary'
+import SaleDetails from './SaleDetails'
 
 function paymentText(sale: SaleRow): string {
   const p = sale.payment
@@ -15,7 +17,7 @@ function paymentText(sale: SaleRow): string {
 
 export default function SalesList({ ctx }: { ctx: Ctx }) {
   const sales = useLiveQuery(async () => {
-    const today = businessDay(new Date().toISOString())
+    const today = currentDay()
     const rows = await ctx.db.sales.where('businessDay').equals(today).toArray()
     return rows.sort((a, b) => b.recordedAt.localeCompare(a.recordedAt))
   }, [ctx.db])
@@ -23,6 +25,10 @@ export default function SalesList({ ctx }: { ctx: Ctx }) {
   const [voidingId, setVoidingId] = useState<string | null>(null)
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
+  const [openId, setOpenId] = useState<string | null>(null)
+  const today = currentDay()
+  const totals = summarize(sales ?? [], [], today, today)
+  const open = sales?.find((s) => s.id === openId)
 
   async function confirmVoid(saleId: string) {
     if (!reason.trim()) return setError(t('sales.reasonRequired'))
@@ -48,24 +54,64 @@ export default function SalesList({ ctx }: { ctx: Ctx }) {
           {t('settings.allowZero')}
         </label>
       )}
+      <dl className="kpis">
+        <div className="kpi main">
+          <dt>{t('sales.total')}</dt>
+          <dd data-testid="sales-total">{formatPeso(totals.totalCentavos)}</dd>
+        </div>
+        <div className="kpi">
+          <dt>{t('sales.cashTotal')}</dt>
+          <dd>{formatPeso(totals.byPayment.cash)}</dd>
+        </div>
+        <div className="kpi">
+          <dt>{t('sales.onlineTotal')}</dt>
+          <dd>{formatPeso(totals.totalCentavos - totals.byPayment.cash)}</dd>
+        </div>
+        <div className="kpi">
+          <dt>{t('sales.count')}</dt>
+          <dd>{totals.count}</dd>
+        </div>
+      </dl>
       <h2>{t('sales.title')}</h2>
       {sales?.length === 0 && <p>{t('sales.none')}</p>}
       <ul className="list">
         {sales?.map((sale) => (
-          <li key={sale.id} style={{ flexWrap: 'wrap' }}>
-            <span className={sale.voidedAt ? 'grow struck' : 'grow'}>{sale.receiptNo}</span>
-            <span className={sale.voidedAt ? 'struck' : undefined}>
-              {formatPeso(sale.totalCentavos)}
-            </span>
-            <small>{paymentText(sale)}</small>
+          <li key={sale.id}>
+            <button
+              type="button"
+              className="sale-open grow"
+              onClick={() => setOpenId(sale.id)}
+              aria-haspopup="dialog"
+            >
+              <span className={sale.voidedAt ? 'struck' : undefined}>
+                <span id={`receipt-${sale.id}`}>{sale.receiptNo}</span>
+                <small className="sub">
+                  {new Date(sale.recordedAt).toLocaleTimeString('en-PH', { timeStyle: 'short' })}
+                  {', '}
+                  {paymentText(sale)}
+                </small>
+              </span>
+              <strong className={sale.voidedAt ? 'struck' : undefined}>
+                {formatPeso(sale.totalCentavos)}
+              </strong>
+              <span className="sale-more">{t('sales.details')}</span>
+            </button>
             {sale.voidedAt && <span className="badge warn">{t('sales.voided')}</span>}
             {!sale.voidedAt && can(ctx.user.role, 'sale.void') && voidingId !== sale.id && (
-              <button type="button" onClick={() => setVoidingId(sale.id)}>
+              <button
+                type="button"
+                aria-describedby={`receipt-${sale.id}`}
+                onClick={() => {
+                  setVoidingId(sale.id)
+                  setReason('')
+                  setError('')
+                }}
+              >
                 {t('sales.void')}
               </button>
             )}
             {voidingId === sale.id && (
-              <div className="form-grid" style={{ width: '100%' }}>
+              <div className="form-grid full">
                 <label>
                   {t('sales.voidReason')}
                   <input value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -98,6 +144,7 @@ export default function SalesList({ ctx }: { ctx: Ctx }) {
           </li>
         ))}
       </ul>
+      {open && <SaleDetails sale={open} onClose={() => setOpenId(null)} />}
     </section>
   )
 }

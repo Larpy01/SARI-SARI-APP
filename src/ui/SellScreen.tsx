@@ -1,17 +1,20 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { checkout, InsufficientStockError, type Ctx, type PaymentInput } from '../commands'
+import { useEffect, useRef, useState } from 'react'
+import {
+  checkout,
+  getAllowSellAtZero,
+  InsufficientStockError,
+  type Ctx,
+  type PaymentInput,
+} from '../commands'
+import { availablePieces } from '../db/projections'
 import type { ProductRow } from '../db/schema'
 import type { SellOption } from '../domain/events'
 import { newId } from '../domain/ids'
 import { formatPeso, pesosToCentavos } from '../domain/money'
 import { t } from '../i18n/t'
-
-interface CartItem {
-  productId: string
-  optionId: string
-  qty: number
-}
+import { useCart, type CartItem, type CartState } from './useCart'
+import { useProductPhoto } from './useProductPhoto'
 
 interface Receipt {
   receiptNo: string
@@ -24,42 +27,44 @@ interface Receipt {
 type Wallet = 'gcash' | 'maya' | 'other'
 
 function ProductPhoto({ ctx, product }: { ctx: Ctx; product: ProductRow }) {
-  const photo = useLiveQuery(
-    () => (product.photoId ? ctx.db.photos.get(product.photoId) : undefined),
-    [ctx.db, product.photoId],
+  const url = useProductPhoto(ctx, product)
+  if (url) return <img className="tile-photo" src={url} alt="" />
+  return (
+    <span className="tile-photo" aria-hidden="true">
+      {product.name.slice(0, 1).toUpperCase()}
+    </span>
   )
-  const url = useMemo(
-    () =>
-      photo && typeof URL.createObjectURL === 'function' ? URL.createObjectURL(photo.blob) : null,
-    [photo],
-  )
-  useEffect(
-    () => () => {
-      if (url) URL.revokeObjectURL(url)
-    },
-    [url],
-  )
-  if (url) return <img src={url} alt="" />
-  return <span className="tile-initial">{product.name.slice(0, 1).toUpperCase()}</span>
 }
 
 const sameLine = (a: CartItem, productId: string, optionId: string) =>
   a.productId === productId && a.optionId === optionId
 
-export default function SellScreen({ ctx }: { ctx: Ctx }) {
+export default function SellScreen({ ctx, cartState }: { ctx: Ctx; cartState?: CartState }) {
   const products = useLiveQuery(
     async () => (await ctx.db.products.orderBy('name').toArray()).filter((p) => p.active),
     [ctx.db],
   )
+  const stock = useLiveQuery(
+    async () => new Map((await ctx.db.stock.toArray()).map((r) => [r.productId, r])),
+    [ctx.db],
+  )
+  const allowZero = useLiveQuery(() => getAllowSellAtZero(ctx.db), [ctx.db])
+  const [notice, setNotice] = useState('')
   const [search, setSearch] = useState('')
   const searchInput = useRef<HTMLInputElement>(null)
 
+  // Focus the search box for keyboards and scanners, but do not pop up the phone keyboard.
+  // It runs again once products have loaded, because the box does not exist before that.
+  const ready = products !== undefined
   useEffect(() => {
-    searchInput.current?.focus()
-  }, [])
+    if (ready && !window.matchMedia?.('(pointer: coarse)').matches) searchInput.current?.focus()
+  }, [ready])
 
-  const [cart, setCart] = useState<CartItem[]>([])
-  const [requestId, setRequestId] = useState<string | null>(null)
+  const ownCart = useCart()
+  const { cart, setCart, requestId, setRequestId } = cartState ?? ownCart
+  const ageDialog = useRef<HTMLDialogElement>(null)
+  const cartHeading = useRef<HTMLHeadingElement>(null)
+  const receiptHeading = useRef<HTMLHeadingElement>(null)
   const [method, setMethod] = useState<'cash' | 'online'>('cash')
   const [tendered, setTendered] = useState('')
   const [wallet, setWallet] = useState<Wallet>('gcash')
@@ -70,7 +75,23 @@ export default function SellScreen({ ctx }: { ctx: Ctx }) {
   const pendingRef = useRef(false)
   const [receipt, setReceipt] = useState<Receipt | null>(null)
 
-  const quickTender = [50, 100, 200, 500]
+  const quickTender = [20, 50, 100, 200, 500, 1000]
+
+  /** Each tap adds that bill, the way cash is counted out. */
+  const addCash = (pesos: number) =>
+    setTendered((now) => String(((pesosToCentavos(now) ?? 0) + pesos * 100) / 100))
+
+  // The native dialog keeps keyboard focus inside it and closes on Escape.
+  useEffect(() => {
+    const dialog = ageDialog.current
+    if (!askAge || !dialog || dialog.open) return
+    if (dialog.showModal) dialog.showModal()
+    else dialog.setAttribute('open', '')
+  }, [askAge])
+
+  useEffect(() => {
+    if (receipt) receiptHeading.current?.focus()
+  }, [receipt])
 
   if (!products) return null
   const byId = new Map(products.map((p) => [p.productId, p]))
@@ -104,6 +125,26 @@ export default function SellScreen({ ctx }: { ctx: Ctx }) {
     setError('')
     if (cart.length === 0) setRequestId(newId())
     setCart([...cart, { productId, optionId, qty: 1 }])
+  }
+
+  /** A scanner types the code and presses Enter. */
+  function addByBarcode() {
+    const code = search.trim()
+    if (!code) return
+    const product = products?.find((p) => p.barcodes.includes(code))
+    if (!product) {
+      setNotice(/^\d{4,}$/.test(code) ? t('sell.barcodeUnknown', { code }) : '')
+      return
+    }
+    const option = product.sellOptions[0]
+    const units = Math.floor(availablePieces(stock?.get(product.productId)) / option.pieces)
+    setSearch('')
+    if (units === 0 && allowZero === false) {
+      setNotice(`${product.name}: ${t('stock.soldOut')}`)
+      return
+    }
+    addItem(product.productId, option.id)
+    setNotice(t('sell.added', { name: lineName(product, option) }))
   }
 
   async function pay() {
@@ -163,17 +204,24 @@ export default function SellScreen({ ctx }: { ctx: Ctx }) {
     }
   }
 
+  const tenderedNow = tendered.trim() === '' ? null : pesosToCentavos(tendered)
+  const difference =
+    tenderedNow === null || cart.length === 0 ? null : tenderedNow - totalCentavos
+  const itemCount = cart.reduce((sum, item) => sum + item.qty, 0)
+
   function onPay() {
     if (pendingRef.current || cart.length === 0) return
-    const needsAgeCheck = cart.some((item) => byId.get(item.productId)?.ageRestricted)
-    if (needsAgeCheck && !askAge) return setAskAge(true)
+    // Only the confirm button in the dialog may continue an age-restricted sale.
+    if (cart.some((item) => byId.get(item.productId)?.ageRestricted)) return setAskAge(true)
     void pay()
   }
 
   if (receipt) {
     return (
       <section className="screen">
-        <h2>{t('pay.receipt')}</h2>
+        <h2 ref={receiptHeading} tabIndex={-1}>
+          {t('pay.receipt')}
+        </h2>
         <p>{receipt.receiptNo}</p>
         <ul className="list">
           {receipt.lines.map((line, i) => (
@@ -222,28 +270,62 @@ export default function SellScreen({ ctx }: { ctx: Ctx }) {
           aria-label={t('sell.search')}
           placeholder={t('sell.search')}
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => {
+            setSearch(e.target.value)
+            setNotice('')
+          }}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return
+            e.preventDefault()
+            addByBarcode()
+          }}
         />
+        <p className="note">{t('sell.searchHint')}</p>
+        <p className="success" role="status">
+          {notice}
+        </p>
         {products.length === 0 && <p>{t('sell.noProducts')}</p>}
+        {products.length > 0 && tiles.length === 0 && <p role="status">{t('sell.noMatch')}</p>}
         <div className="tiles">
-          {tiles.map(({ product, option, name }) => (
-            <button
-              type="button"
-              className="tile"
-              key={`${product.productId}-${option.id}`}
-              aria-label={name}
-              onClick={() => addItem(product.productId, option.id)}
-            >
-              <ProductPhoto ctx={ctx} product={product} />
-              <span aria-hidden="true">{name}</span>
-              <small aria-hidden="true">{formatPeso(option.priceCentavos)}</small>
-            </button>
-          ))}
+          {tiles.map(({ product, option, name }) => {
+            const id = `${product.productId}-${option.id}`
+            const pieces = availablePieces(stock?.get(product.productId))
+            const units = Math.floor(pieces / option.pieces)
+            const level = units === 0 ? 'out' : pieces <= product.reorderLevel ? 'low' : 'ok'
+            return (
+              <button
+                type="button"
+                className={`tile ${level}`}
+                key={id}
+                aria-label={name}
+                aria-describedby={`price-${id} stock-${id}`}
+                disabled={level === 'out' && allowZero === false}
+                onClick={() => addItem(product.productId, option.id)}
+              >
+                <ProductPhoto ctx={ctx} product={product} />
+                <span className="tile-name" aria-hidden="true">
+                  {name}
+                </span>
+                <span className="price-tag" id={`price-${id}`}>
+                  {formatPeso(option.priceCentavos)}
+                </span>
+                <span className="tile-stock" id={`stock-${id}`}>
+                  {level === 'out'
+                    ? t('stock.soldOut')
+                    : level === 'low'
+                      ? t('stock.lowLeft', { n: units })
+                      : t('stock.left', { n: units })}
+                </span>
+              </button>
+            )
+          })}
         </div>
       </div>
 
       <div>
-        <h2>{t('sell.cart')}</h2>
+        <h2 ref={cartHeading} tabIndex={-1}>
+          {t('sell.cart')}
+        </h2>
         {cart.length === 0 && <p>{t('sell.cartEmpty')}</p>}
         {cart.map((item) => {
           const found = lookup(item)
@@ -269,19 +351,20 @@ export default function SellScreen({ ctx }: { ctx: Ctx }) {
                   +
                 </button>
               </div>
-              <span style={{ fontWeight: 600 }}>{formatPeso(found.option.priceCentavos * item.qty)}</span>
+              <span className="amount">{formatPeso(found.option.priceCentavos * item.qty)}</span>
             </div>
           )
         })}
-        <p style={{ fontSize: '1.25rem' }}>
+        <p className="total">
           {t('sell.total')}: <strong data-testid="cart-total">{formatPeso(totalCentavos)}</strong>
         </p>
 
         <h2>{t('pay.title')}</h2>
-        <div className="payment-toggle">
+        <div className="payment-toggle" role="group" aria-label={t('pay.method')}>
           <button
             type="button"
             className={method === 'cash' ? 'primary' : ''}
+            aria-pressed={method === 'cash'}
             onClick={() => setMethod('cash')}
           >
             {t('pay.cash')}
@@ -289,6 +372,7 @@ export default function SellScreen({ ctx }: { ctx: Ctx }) {
           <button
             type="button"
             className={method === 'online' ? 'primary' : ''}
+            aria-pressed={method === 'online'}
             onClick={() => setMethod('online')}
           >
             {t('pay.online')}
@@ -304,18 +388,32 @@ export default function SellScreen({ ctx }: { ctx: Ctx }) {
                 onChange={(e) => setTendered(e.target.value)}
               />
             </label>
-            <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
+            <div className="quick-cash" role="group" aria-label={t('pay.addCash')}>
               {quickTender.map((amt) => (
                 <button
                   key={amt}
                   type="button"
-                  style={{ flex: 1, minHeight: '40px' }}
-                  onClick={() => setTendered(amt.toString())}
+                  onClick={() => addCash(amt)}
                 >
-                  {amt}
+                  ₱{amt}
                 </button>
               ))}
             </div>
+            <button
+              type="button"
+              className="clear-cash"
+              disabled={tendered === ''}
+              onClick={() => setTendered('')}
+            >
+              {t('pay.clearCash')}
+            </button>
+            <p className="change-preview" role="status">
+              {difference === null
+                ? ''
+                : difference >= 0
+                  ? `${t('pay.change')}: ${formatPeso(difference)}`
+                  : t('pay.short', { amount: formatPeso(-difference) })}
+            </p>
           </>
         ) : (
           <div className="form-grid">
@@ -335,23 +433,28 @@ export default function SellScreen({ ctx }: { ctx: Ctx }) {
         )}
 
         {askAge && (
-          <div className="dialog" role="dialog" aria-modal="true">
-            <p>{t('pay.confirm18')}</p>
-            <div>
-              <button type="button" className="primary" onClick={() => void pay()}>
-                {t('pay.confirm18Button')}
-              </button>{' '}
+          <dialog
+            ref={ageDialog}
+            className="confirm"
+            aria-labelledby="age-question"
+            onClose={() => setAskAge(false)}
+          >
+            <p id="age-question">{t('pay.confirm18')}</p>
+            <div className="actions">
               <button type="button" onClick={() => setAskAge(false)}>
                 {t('pay.cancel')}
               </button>
+              <button type="button" className="primary" onClick={() => void pay()}>
+                {t('pay.confirm18Button')}
+              </button>
             </div>
-          </div>
+          </dialog>
         )}
 
         {error && (
-          <div role="alert" className="dialog" style={{ borderColor: '#c62828', marginBottom: '1rem' }}>
-            <p className="error" style={{ margin: 0 }}>{error}</p>
-          </div>
+          <p role="alert" className="error error-box">
+            {error}
+          </p>
         )}
         <button
           type="button"
@@ -362,6 +465,19 @@ export default function SellScreen({ ctx }: { ctx: Ctx }) {
           {t('pay.button')}
         </button>
       </div>
+
+      {cart.length > 0 && (
+        <button
+          type="button"
+          className="primary cart-jump"
+          onClick={() => {
+            cartHeading.current?.scrollIntoView?.()
+            cartHeading.current?.focus({ preventScroll: true })
+          }}
+        >
+          {t('sell.viewCart', { n: itemCount, total: formatPeso(totalCentavos) })}
+        </button>
+      )}
     </section>
   )
 }

@@ -61,7 +61,7 @@ export default function DevicesPanel({
       )}
       <ul className="list">
         {devices?.map((device) => (
-          <li key={device.id} style={{ flexWrap: 'wrap' }}>
+          <li key={device.id}>
             <span className="grow">
               <span>{device.name}</span>
               <br />

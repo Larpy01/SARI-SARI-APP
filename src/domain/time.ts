@@ -9,3 +9,8 @@ const manilaDay = new Intl.DateTimeFormat('en-CA', {
 export function businessDay(iso: string): string {
   return manilaDay.format(new Date(iso))
 }
+
+/** The store's calendar day right now. */
+export function today(): string {
+  return businessDay(new Date().toISOString())
+}

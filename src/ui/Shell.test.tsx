@@ -1,9 +1,9 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { Ctx } from '../commands'
+import { saveProduct, type Ctx } from '../commands'
 import { openStoreDb, type StoreDb } from '../db/schema'
 import { newId } from '../domain/ids'
-import { t } from '../i18n/t'
+import { t, useLanguage } from '../i18n/t'
 import { SessionProvider } from '../session/SessionProvider'
 import { saveSession } from '../session/store'
 import { makeFakeApi, ownerSession } from '../test/fakeApi'
@@ -43,7 +43,27 @@ describe('Shell', () => {
     expect(await screen.findByText(t('sales.title'))).toBeInTheDocument()
   })
 
-  it('has a Settings tab that shows the signed-in account', async () => {
+  it('keeps the cart after visiting another tab', async () => {
+    await saveProduct(ctx, {
+      productId: 'p1',
+      name: 'Coke',
+      barcodes: [],
+      sellOptions: [{ id: 'o1', label: 'Bottle', pieces: 1, priceCentavos: 2000 }],
+      costCentavos: null,
+      reorderLevel: 0,
+      ageRestricted: false,
+      active: true,
+      photoId: null,
+    })
+    const user = userEvent.setup()
+    render(<Shell ctx={ctx} persist={async () => true} />)
+    await user.click(await screen.findByRole('button', { name: 'Coke' }))
+    await user.click(screen.getByRole('button', { name: t('nav.products') }))
+    await user.click(screen.getByRole('button', { name: t('nav.sell') }))
+    expect(await screen.findByTestId('cart-total')).toHaveTextContent('₱20.00')
+  })
+
+  it('opens Settings from the account menu, and Escape closes the menu', async () => {
     await saveSession(db, ownerSession)
     const user = userEvent.setup()
     render(
@@ -51,8 +71,54 @@ describe('Shell', () => {
         <Shell ctx={ctx} persist={async () => true} />
       </SessionProvider>,
     )
-    await user.click(await screen.findByRole('button', { name: t('nav.settings') }))
-    expect(await screen.findByText('Maria Santos')).toBeInTheDocument()
+    const account = await screen.findByRole('button', { name: /Maria Santos/ })
+    await user.click(account)
+    expect(screen.getByRole('button', { name: t('account.signOut') })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('button', { name: t('account.signOut') })).not.toBeInTheDocument()
+    await user.click(account)
+    await user.click(screen.getByRole('button', { name: t('nav.settings') }))
+    expect(await screen.findByText(t('account.passwordTitle'))).toBeInTheDocument()
+  })
+
+  it('switches language from the account menu', async () => {
+    await saveSession(db, ownerSession)
+    const user = userEvent.setup()
+    function App() {
+      useLanguage()
+      return <Shell ctx={ctx} persist={async () => true} />
+    }
+    render(
+      <SessionProvider db={db} api={makeFakeApi()} onTokenChange={() => {}}>
+        <App />
+      </SessionProvider>,
+    )
+    await user.click(await screen.findByRole('button', { name: /Maria Santos/ }))
+    await user.click(screen.getByRole('button', { name: 'Bisaya' }))
+    expect(screen.getByRole('button', { name: 'Baligya' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'English' }))
+    expect(screen.getByRole('button', { name: 'Sell' })).toBeInTheDocument()
+  })
+
+  it('collapses and expands the sidebar', async () => {
+    const user = userEvent.setup()
+    render(<Shell ctx={ctx} persist={async () => true} />)
+    await user.click(screen.getByRole('button', { name: t('nav.collapse') }))
+    await user.click(screen.getByRole('button', { name: t('nav.expand') }))
+    expect(screen.getByRole('button', { name: t('nav.collapse') })).toBeInTheDocument()
+  })
+
+  it('shows the signed-in account under Settings', async () => {
+    await saveSession(db, ownerSession)
+    const user = userEvent.setup()
+    render(
+      <SessionProvider db={db} api={makeFakeApi()} onTokenChange={() => {}}>
+        <Shell ctx={ctx} persist={async () => true} />
+      </SessionProvider>,
+    )
+    await user.click(await screen.findByRole('button', { name: /Maria Santos/ }))
+    await user.click(screen.getByRole('button', { name: t('nav.settings') }))
+    expect(await screen.findByText(t('account.passwordTitle'))).toBeInTheDocument()
     expect(screen.getByRole('button', { name: t('account.signOut') })).toBeInTheDocument()
   })
 })

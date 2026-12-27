@@ -17,12 +17,12 @@ export default function SyncBadge({ db }: { db: StoreDb }) {
   const online = useSyncExternalStore(subscribe, () => navigator.onLine)
   const waiting = useLiveQuery(() => db.events.where('syncState').equals('pending').count(), [db])
   return (
-    <div className="sync-badge">
+    <div className="sync-badge" title={t('sync.lastNever')}>
       <span className={online ? 'badge' : 'badge warn'}>
         {online ? t('sync.online') : t('sync.offline')}
       </span>
       <span>{t('sync.waiting', { n: waiting ?? 0 })}</span>
-      <small>{t('sync.lastNever')}</small>
+      <span className="visually-hidden">{t('sync.lastNever')}</span>
     </div>
   )
 }

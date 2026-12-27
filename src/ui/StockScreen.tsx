@@ -21,6 +21,7 @@ export default function StockScreen({ ctx }: { ctx: Ctx }) {
   const [countId, setCountId] = useState('')
   const [counted, setCounted] = useState('')
   const [error, setError] = useState('')
+  const [done, setDone] = useState('')
   const [busy, setBusy] = useState(false)
 
   if (!data) return null
@@ -42,6 +43,7 @@ export default function StockScreen({ ctx }: { ctx: Ctx }) {
     if (busy) return
     setBusy(true)
     setError('')
+    setDone('')
     try {
       await action()
     } catch (e) {
@@ -57,6 +59,12 @@ export default function StockScreen({ ctx }: { ctx: Ctx }) {
         throw new Error(t('stock.invalidNumber'))
       await receiveStock(ctx, receiveProduct.productId, Number(quantity) * option.pieces)
       setQuantity('')
+      setDone(
+        t('stock.receivedDone', {
+          name: receiveProduct.name,
+          n: Number(quantity) * option.pieces,
+        }),
+      )
     })
 
   const onCount = () =>
@@ -64,6 +72,7 @@ export default function StockScreen({ ctx }: { ctx: Ctx }) {
       if (!wholeNumber.test(counted)) throw new Error(t('stock.invalidNumber'))
       await adjustStock(ctx, countProduct.productId, Number(counted), 'count')
       setCounted('')
+      setDone(t('stock.countedDone', { name: countProduct.name, n: Number(counted) }))
     })
 
   return (
@@ -158,6 +167,9 @@ export default function StockScreen({ ctx }: { ctx: Ctx }) {
         </div>
       )}
 
+      <p role="status" className="success">
+        {done}
+      </p>
       {error && (
         <p role="alert" className="error">
           {error}

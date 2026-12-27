@@ -6,26 +6,16 @@ import { formatPeso } from '../domain/money'
 import { t } from '../i18n/t'
 import { CATEGORY_KEYS } from '../domain/categories'
 import ProductForm from './ProductForm'
+import { useProductPhoto } from './useProductPhoto'
 
 function ProductThumbnail({ ctx, product }: { ctx: Ctx; product: ProductRow }) {
-  const photo = useLiveQuery(
-    () => (product.photoId ? ctx.db.photos.get(product.photoId) : undefined),
-    [ctx.db, product.photoId],
+  const url = useProductPhoto(ctx, product)
+  if (url) return <img className="thumb" src={url} alt="" />
+  return (
+    <span className="thumb" aria-hidden="true">
+      {product.name.slice(0, 1).toUpperCase()}
+    </span>
   )
-  const [url, setUrl] = useState<string | null>(null)
-
-  // Memoize URL creation to avoid flicker
-  useLiveQuery(async () => {
-    if (photo) {
-      const newUrl = URL.createObjectURL(photo.blob)
-      setUrl(newUrl)
-      return () => URL.revokeObjectURL(newUrl)
-    }
-    setUrl(null)
-  }, [photo])
-
-  if (url) return <img src={url} alt="" style={{ width: '40px', height: '40px', objectFit: 'cover', borderRadius: '4px' }} />
-  return <div style={{ width: '40px', height: '40px', background: '#eee', borderRadius: '4px', display: 'grid', placeItems: 'center' }}>{product.name.slice(0, 1).toUpperCase()}</div>
 }
 
 export default function ProductsScreen({ ctx }: { ctx: Ctx }) {
@@ -49,11 +39,13 @@ export default function ProductsScreen({ ctx }: { ctx: Ctx }) {
 
   return (
     <section className="screen">
-      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
+      <div className="toolbar">
         <button type="button" className="primary" onClick={() => setEditing('new')}>
           {t('product.add')}
         </button>
-        <select value={filter} onChange={(e) => setFilter(e.target.value)}>
+        <select
+          aria-label={t('category.filter')}
+          value={filter} onChange={(e) => setFilter(e.target.value)}>
           <option value="">{t('category.all')}</option>
           {CATEGORY_KEYS.map((key) => (
             <option key={key} value={key}>{t(`category.${key}`)}</option>
@@ -62,13 +54,16 @@ export default function ProductsScreen({ ctx }: { ctx: Ctx }) {
       </div>
 
       {products?.length === 0 && <p>{t('product.none')}</p>}
+      {!!products?.length && filteredProducts?.length === 0 && (
+        <p role="status">{t('product.noneInCategory')}</p>
+      )}
       <ul className="list">
         {filteredProducts?.map((p) => (
           <li key={p.productId}>
             <ProductThumbnail ctx={ctx} product={p} />
             <span className="grow">
               <strong>{p.name}</strong>
-              {p.brand && <small style={{ display: 'block', opacity: 0.7 }}>{p.brand}</small>}
+              {p.brand && <small className="sub">{p.brand}</small>}
             </span>
             <span>{formatPeso(p.sellOptions[0].priceCentavos)}</span>
             <button

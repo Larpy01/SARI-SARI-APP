@@ -108,7 +108,7 @@ export default function UsersPanel({
       )}
       <ul className="list">
         {users?.map((user) => (
-          <li key={user.id} style={{ flexWrap: 'wrap' }}>
+          <li key={user.id}>
             <span className="grow">
               <span>{user.displayName}</span> <small>{user.username}</small>
             </span>
@@ -129,7 +129,7 @@ export default function UsersPanel({
               </button>
             )}
             {resetting?.userId === user.id && (
-              <div className="form-grid" style={{ width: '100%' }}>
+              <div className="form-grid full">
                 <label>
                   {t('users.newPasswordFor', { username: user.username })}
                   <input

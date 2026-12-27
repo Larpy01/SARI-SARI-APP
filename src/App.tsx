@@ -3,7 +3,7 @@ import { createApiClient, type ApiClient } from './api/client'
 import { createTokenHolder } from './api/token'
 import { openStoreDbSafely } from './db/safeOpen'
 import type { StoreDb } from './db/schema'
-import { t } from './i18n/t'
+import { t, useLanguage } from './i18n/t'
 import { useSession } from './session/context'
 import { SessionProvider } from './session/SessionProvider'
 import SetupScreen from './ui/SetupScreen'
@@ -46,6 +46,7 @@ function Gate({ db }: { db: StoreDb }) {
 }
 
 export default function App({ open, api: apiOverride }: { open?: () => StoreDb; api?: ApiClient }) {
+  useLanguage() // a new language re-renders everything below
   const [state, setState] = useState<OpenState>(null)
   const [token] = useState(createTokenHolder)
   const api = useMemo(

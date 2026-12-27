@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { openStoreDb, type StoreDb } from '../db/schema'
 import { newId } from '../domain/ids'
 import { t } from '../i18n/t'
@@ -24,13 +25,16 @@ async function renderFor(session: Session) {
       <SettingsScreen ctx={{ db, user: { id: session.user.id, role: session.user.role } }} />
     </SessionProvider>,
   )
-  await screen.findByText(t('account.title'))
+  await screen.findByRole('heading', { name: t('account.title') })
 }
 
 describe('SettingsScreen', () => {
   it('shows the Users and Devices panels to the owner', async () => {
     await renderFor(ownerSession)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: t('users.title') }))
     expect(await screen.findByRole('heading', { name: t('users.title') })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: t('devices.title') }))
     expect(await screen.findByRole('heading', { name: t('devices.title') })).toBeInTheDocument()
   })
 

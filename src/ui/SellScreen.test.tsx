@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
   adjustStock,
@@ -117,6 +117,64 @@ describe('SellScreen', () => {
     expect(await db.sales.count()).toBe(1)
   })
 
+  it('does not let a second Pay tap skip the 18+ confirmation', async () => {
+    const user = userEvent.setup()
+    render(<SellScreen ctx={cashier} />)
+    await user.click(await tile('Red Horse'))
+    await user.click(payButton())
+    await user.click(payButton())
+    expect(await db.sales.count()).toBe(0)
+  })
+
+  it('shows the change or the shortfall before paying', async () => {
+    const user = userEvent.setup()
+    render(<SellScreen ctx={cashier} />)
+    await user.click(await tile('Coke 1.5L'))
+    const cash = screen.getByLabelText(t('pay.tendered'))
+    await user.type(cash, '50')
+    expect(screen.getByText(t('pay.short', { amount: '₱25.00' }))).toBeInTheDocument()
+    await user.clear(cash)
+    await user.type(cash, '100')
+    expect(screen.getByText(`${t('pay.change')}: ₱25.00`)).toBeInTheDocument()
+  })
+
+  it('adds each tapped bill to the cash received, and can clear it', async () => {
+    const user = userEvent.setup()
+    render(<SellScreen ctx={cashier} />)
+    await user.click(await tile('Coke 1.5L'))
+    const cash = screen.getByLabelText(t('pay.tendered'))
+    await user.click(screen.getByRole('button', { name: '₱20' }))
+    await user.click(screen.getByRole('button', { name: '₱20' }))
+    expect(cash).toHaveValue('40')
+    await user.click(screen.getByRole('button', { name: '₱50' }))
+    await user.click(screen.getByRole('button', { name: '₱50' }))
+    expect(cash).toHaveValue('140')
+    await user.click(screen.getByRole('button', { name: t('pay.clearCash') }))
+    expect(cash).toHaveValue('')
+  })
+
+  it('adds a product by barcode when Enter is pressed', async () => {
+    await saveProduct(owner, product({ barcodes: ['4801234567890'] }))
+    const user = userEvent.setup()
+    render(<SellScreen ctx={cashier} />)
+    await tile('Coke 1.5L')
+    await user.type(screen.getByLabelText(t('sell.search')), '4801234567890{Enter}')
+    expect(screen.getByTestId('qty-p1-o1')).toHaveTextContent('1')
+    expect(screen.getByLabelText(t('sell.search'))).toHaveValue('')
+    await user.type(screen.getByLabelText(t('sell.search')), '99999999{Enter}')
+    expect(screen.getByText(t('sell.barcodeUnknown', { code: '99999999' }))).toBeInTheDocument()
+  })
+
+  it('marks a sold-out tile and blocks it when selling at zero is off', async () => {
+    await adjustStock(owner, 'p1', 0, 'count')
+    await setAllowSellAtZero(owner, false)
+    render(<SellScreen ctx={cashier} />)
+    expect(await tile('Coke 1.5L')).toHaveAccessibleDescription(
+      expect.stringContaining(t('stock.soldOut')),
+    )
+    await waitFor(async () => expect(await tile('Coke 1.5L')).toBeDisabled())
+  })
+
   it('requires a reference for GCash / Maya and records nothing without it', async () => {
     const user = userEvent.setup()
     render(<SellScreen ctx={cashier} />)
@@ -188,6 +246,17 @@ describe('SalesList', () => {
     await user.click(screen.getByRole('button', { name: t('sales.voidConfirm') }))
     expect(await screen.findByText(t('sales.voided'))).toBeInTheDocument()
     expect((await db.stock.get('p1'))?.pieces).toBe(10)
+  })
+
+  it('shows the day total and opens the details of a sale', async () => {
+    await oneSale()
+    const user = userEvent.setup()
+    render(<SalesList ctx={owner} />)
+    await user.click(await screen.findByRole('button', { name: /-0001/ }))
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveTextContent('Coke 1.5L')
+    expect(dialog).toHaveTextContent('₱75.00')
+    expect(screen.getByTestId('sales-total')).toHaveTextContent('₱75.00')
   })
 
   it('lets the owner switch selling at zero off', async () => {
