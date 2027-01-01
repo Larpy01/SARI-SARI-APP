@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { ApiError, NetworkError, type ApiClient } from '../api/client'
 import type { AuthUser } from '../api/types'
 import { t } from '../i18n/t'
+import { isStrongPassword } from '../domain/passwordRules'
+import PasswordRules, { MatchHint } from './PasswordRules'
+import PasswordInput from './PasswordInput'
 
 export default function AccountPanel({
   user,
@@ -25,7 +28,8 @@ export default function AccountPanel({
   async function onChange(event: React.FormEvent) {
     event.preventDefault()
     if (busy) return
-    if (next.length < 8) return setMessage({ text: t('account.tooShort'), ok: false })
+    if (!isStrongPassword(next, user.username))
+      return setMessage({ text: t('account.tooShort'), ok: false })
     if (next !== again) return setMessage({ text: t('account.mismatch'), ok: false })
     setBusy(true)
     setMessage(null)
@@ -39,11 +43,13 @@ export default function AccountPanel({
       const text =
         e instanceof NetworkError
           ? t('signin.needsInternet')
-          : e instanceof ApiError && e.code === 'invalid_credentials'
-            ? t('account.wrongCurrent')
-            : e instanceof ApiError && e.code === 'invalid_request'
-              ? e.message
-              : t('account.failed')
+          : e instanceof ApiError && e.code === 'locked'
+            ? t('signin.locked')
+            : e instanceof ApiError && e.code === 'invalid_credentials'
+              ? t('account.wrongCurrent')
+              : e instanceof ApiError && e.code === 'invalid_request'
+                ? e.message
+                : t('account.failed')
       setMessage({ text, ok: false })
     } finally {
       setBusy(false)
@@ -66,33 +72,27 @@ export default function AccountPanel({
 
       <h3>{t('account.passwordTitle')}</h3>
       <form className="form-grid" onSubmit={(e) => void onChange(e)}>
-        <label>
-          {t('account.current')}
-          <input
-            type="password"
-            value={current}
-            onChange={(e) => setCurrent(e.target.value)}
-            autoComplete="current-password"
-          />
-        </label>
-        <label>
-          {t('account.new')}
-          <input
-            type="password"
-            value={next}
-            onChange={(e) => setNext(e.target.value)}
-            autoComplete="new-password"
-          />
-        </label>
-        <label>
-          {t('account.confirmNew')}
-          <input
-            type="password"
-            value={again}
-            onChange={(e) => setAgain(e.target.value)}
-            autoComplete="new-password"
-          />
-        </label>
+        <PasswordInput
+          label={t('account.current')}
+          value={current}
+          onChange={setCurrent}
+          autoComplete="current-password"
+        />
+        <PasswordInput
+          label={t('account.new')}
+          value={next}
+          onChange={setNext}
+          autoComplete="new-password"
+          describedBy="account-rules"
+        />
+        <PasswordRules id="account-rules" password={next} username={user.username} />
+        <PasswordInput
+          label={t('account.confirmNew')}
+          value={again}
+          onChange={setAgain}
+          autoComplete="new-password"
+        />
+        <MatchHint password={next} again={again} />
         {message && (
           <p role={message.ok ? 'status' : 'alert'} className={message.ok ? '' : 'error'}>
             {message.text}

@@ -12,6 +12,8 @@ import type { Db } from './db'
 import { listDevices, restoreDevice, revokeDevice } from './devices'
 import { ApiError } from './errors'
 import { errorResponse, json, readJson } from './http'
+import { getPhoto, putPhoto } from './photos'
+import { pullEvents, pushEvents } from './sync'
 import { changeOwnPassword, createCashier, listUsers, resetPassword, setActive } from './users'
 import {
   activeBody,
@@ -20,6 +22,8 @@ import {
   loginBody,
   newPasswordBody,
   parseBody,
+  photoBody,
+  pushBody,
   setupBody,
   validateUuid,
 } from './validation'
@@ -154,6 +158,35 @@ route('POST', '/api/devices/:id/revoke', 'owner', async ({ deps, params }) => {
 route('POST', '/api/devices/:id/restore', 'owner', async ({ deps, params }) => {
   await restoreDevice(deps.db, params.id)
   return json({ ok: true })
+})
+
+// ---- sync ----
+route('POST', '/api/sync/push', 'user', async ({ request, deps, caller }) => {
+  const body = parseBody(pushBody, await readJson(request, 120_000))
+  return json(await pushEvents(deps.db, caller!, body))
+})
+
+route('GET', '/api/sync/pull', 'user', async ({ request, deps }) => {
+  const query = new URL(request.url).searchParams
+  const after = Number(query.get('after') ?? 0)
+  const limit = Number(query.get('limit') ?? 100)
+  return json(await pullEvents(deps.db, after, limit))
+})
+
+// ---- photos ----
+route('PUT', '/api/photos/:id', 'user', async ({ request, deps, caller, params }) => {
+  if (!can(caller!.user.role, 'product.add')) {
+    throw new ApiError(403, 'forbidden', 'You cannot add photos')
+  }
+  const body = parseBody(photoBody, await readJson(request, 450_000))
+  await putPhoto(deps.db, caller!.user.id, params.id, body.data)
+  return json({ ok: true })
+})
+
+route('GET', '/api/photos/:id', 'user', async ({ deps, params }) => {
+  const photo = await getPhoto(deps.db, params.id)
+  if (!photo) throw new ApiError(404, 'not_found', 'No such photo')
+  return json(photo)
 })
 
 export async function handleRequest(request: Request, deps: Deps): Promise<Response> {

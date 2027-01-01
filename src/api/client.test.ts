@@ -119,3 +119,39 @@ describe('createApiClient', () => {
     expect(JSON.parse(String(calls[1][1].body))).toEqual({ active: false })
   })
 })
+
+describe('sync and photo calls', () => {
+  const calls = (body: unknown, status = 200) => {
+    const fetchFn = vi.fn(async () => respond(status, body))
+    return { fetchFn, api: setup(fetchFn as unknown as typeof fetch, 'tok') }
+  }
+  const sent = (fetchFn: ReturnType<typeof calls>['fetchFn'], i = 0) => {
+    const [url, init] = fetchFn.mock.calls[i] as unknown as [string, RequestInit]
+    const body = init.body ? JSON.parse(String(init.body)) : undefined
+    return [init.method, url.replace('https://store.example', ''), body]
+  }
+
+  it('pushes and pulls events', async () => {
+    const { api, fetchFn } = calls({ results: [], clockSkewMs: 0 })
+    const input = { deviceTime: '2026-12-28T00:00:00.000Z', events: [] }
+    expect(await api.pushEvents(input)).toEqual({ results: [], clockSkewMs: 0 })
+    await api.pullEvents(7, 50)
+    await api.pullEvents(0)
+    expect(sent(fetchFn, 0)).toEqual(['POST', '/api/sync/push', input])
+    expect(sent(fetchFn, 1)).toEqual(['GET', '/api/sync/pull?after=7&limit=50', undefined])
+    expect(sent(fetchFn, 2)).toEqual(['GET', '/api/sync/pull?after=0', undefined])
+  })
+
+  it('puts and gets photos', async () => {
+    const { api, fetchFn } = calls({ data: 'AAAA', bytes: 3 })
+    await api.putPhoto('a b', 'AAAA')
+    expect(sent(fetchFn)).toEqual(['PUT', '/api/photos/a%20b', { data: 'AAAA' }])
+    expect(await api.getPhoto('a')).toEqual({ data: 'AAAA', bytes: 3 })
+  })
+
+  it('answers null for a missing photo but throws other errors', async () => {
+    const error = { error: { code: 'x', message: 'x' } }
+    expect(await calls(error, 404).api.getPhoto('a')).toBeNull()
+    await expect(calls(error, 403).api.getPhoto('a')).rejects.toBeInstanceOf(ApiError)
+  })
+})

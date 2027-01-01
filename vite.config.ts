@@ -13,8 +13,8 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: ['apple-touch-icon.png', 'favicon.svg'],
       manifest: {
-        name: 'Sari-Sari Store',
-        short_name: 'Sari-Sari',
+        name: 'Kasari Store',
+        short_name: 'Kasari',
         lang: 'en',
         display: 'standalone',
         start_url: '/',

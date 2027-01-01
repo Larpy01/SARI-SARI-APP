@@ -1,4 +1,4 @@
-# Sari-Sari Store App
+# Kasari Store App
 
 Offline-first point of sale and inventory app for a small store. Installable web app (PWA) for iPhone 11 or newer and iPad.
 

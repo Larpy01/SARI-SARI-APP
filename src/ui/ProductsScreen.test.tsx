@@ -80,19 +80,19 @@ describe('ProductsScreen', () => {
     ])
   })
 
-  it('disables price and cost for a cashier editing an existing product, not a new one', async () => {
+  it('disables price and hides cost for a cashier editing an existing product, not a new one', async () => {
     await saveProduct(owner, coke)
     await receiveStock(owner, 'p1', 5)
     const user = userEvent.setup()
     render(<ProductsScreen ctx={cashier} />)
     const row = (await screen.findByText('Coke 1.5L')).closest('li') as HTMLElement
     await user.click(within(row).getByRole('button', { name: new RegExp(t('product.edit')) }))
-    expect(screen.getByLabelText(t('product.cost'))).toBeDisabled()
+    expect(screen.queryByLabelText(t('product.cost'))).not.toBeInTheDocument()
     expect(screen.getByLabelText(`${t('product.optionPrice')} 1`)).toBeDisabled()
     expect(screen.getByLabelText(t('product.name'))).toBeEnabled()
     await user.click(screen.getByRole('button', { name: t('product.cancel') }))
     await user.click(screen.getByRole('button', { name: t('product.add') }))
-    expect(screen.getByLabelText(t('product.cost'))).toBeEnabled()
+    expect(screen.queryByLabelText(t('product.cost'))).not.toBeInTheDocument()
     expect(screen.getByLabelText(`${t('product.optionPrice')} 1`)).toBeEnabled()
   })
 })

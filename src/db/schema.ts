@@ -10,6 +10,18 @@ export interface ProductRow extends ProductSavedPayload {
 export interface StockRow {
   productId: string
   pieces: number
+  /** When the newest count happened, and its event id. Older movements are part of it. */
+  countedAt?: string
+  countId?: string
+}
+
+/** One change to stock: a delivery, a sold or returned line, or an old-style adjustment. */
+export interface MovementRow {
+  eventId: string
+  line: number
+  productId: string
+  delta: number
+  at: string
 }
 
 export interface SaleRow {
@@ -23,6 +35,8 @@ export interface SaleRow {
   userId: string
   voidedAt: string | null
   voidReason: string | null
+  /** Whether the voided items went back into stock. */
+  voidReturned?: boolean
 }
 
 export interface PhotoRow {
@@ -45,6 +59,7 @@ export class StoreDb extends Dexie {
   sales!: Table<SaleRow, string>
   settings!: Table<KeyValueRow, string>
   meta!: Table<KeyValueRow, string>
+  movements!: Table<MovementRow, [string, number]>
 
   constructor(name: string) {
     super(name)
@@ -57,6 +72,7 @@ export class StoreDb extends Dexie {
       settings: '&key',
       meta: '&key',
     })
+    this.version(2).stores({ movements: '[eventId+line], productId' })
   }
 }
 

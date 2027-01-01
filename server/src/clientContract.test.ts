@@ -33,7 +33,7 @@ function client(): { api: ApiClient; setToken(token: string | null): void } {
   }
 }
 
-const maria = { username: 'maria', displayName: 'Maria Santos', password: 'maria-pass-1' }
+const maria = { username: 'maria', displayName: 'Maria Santos', password: 'Maria-pass-1' }
 
 async function ownerClient() {
   const c = client()
@@ -51,7 +51,7 @@ async function cashierClient() {
   const c = client()
   const session = await c.api.login({
     username: 'ana',
-    password: 'ana-pass-123',
+    password: 'Ana-pass-123',
     deviceId: 'dev-ipad',
     deviceName: 'iPad',
   })
@@ -77,7 +77,7 @@ describe('app client against the real server', () => {
     const created = await owner.api.createCashier({
       username: 'ana',
       displayName: 'Ana Reyes',
-      password: 'ana-pass-123',
+      password: 'Ana-pass-123',
     })
     expect(created).toMatchObject({ username: 'ana', role: 'cashier', active: true })
     const users = await owner.api.listUsers()
@@ -96,7 +96,7 @@ describe('app client against the real server', () => {
     await owner.api.createCashier({
       username: 'ana',
       displayName: 'Ana Reyes',
-      password: 'ana-pass-123',
+      password: 'Ana-pass-123',
     })
     const cashier = await cashierClient()
 
@@ -114,7 +114,7 @@ describe('app client against the real server', () => {
       await client()
         .api.login({
           username: 'ana',
-          password: 'ana-pass-123',
+          password: 'Ana-pass-123',
           deviceId: 'dev-ipad',
           deviceName: 'iPad',
         })
@@ -130,23 +130,23 @@ describe('app client against the real server', () => {
     const ana = await owner.api.createCashier({
       username: 'ana',
       displayName: 'Ana Reyes',
-      password: 'ana-pass-123',
+      password: 'Ana-pass-123',
     })
-    await owner.api.resetPassword(ana.id, 'brand-new-pass')
+    await owner.api.resetPassword(ana.id, 'Brand-new-pass-1')
     const fresh = client()
     const session = await fresh.api.login({
       username: 'ana',
-      password: 'brand-new-pass',
+      password: 'Brand-new-pass-1',
       deviceId: 'dev-ipad',
       deviceName: 'iPad',
     })
     fresh.setToken(session.token)
-    await expect(fresh.api.changePassword('wrong-current', 'another-pass-1')).rejects.toMatchObject(
+    await expect(fresh.api.changePassword('wrong-current', 'Another-pass-1')).rejects.toMatchObject(
       {
         code: 'invalid_credentials',
       },
     )
-    await fresh.api.changePassword('brand-new-pass', 'another-pass-1')
+    await fresh.api.changePassword('Brand-new-pass-1', 'Another-pass-1')
 
     await owner.api.setActive(ana.id, false)
     expect(await fresh.api.me().catch((e) => e)).toMatchObject({ status: 401 })
@@ -181,5 +181,40 @@ describe('app client against the real server', () => {
     const owner = await ownerClient()
     await owner.api.logout()
     expect(await owner.api.me().catch((e) => e)).toMatchObject({ status: 401 })
+  })
+})
+
+describe('sync through the real client', () => {
+  it('pushes from one device, pulls on another, and round-trips a photo', async () => {
+    const owner = await ownerClient()
+    await owner.api.createCashier({
+      username: 'ana',
+      displayName: 'Ana',
+      password: 'Ana-pass-123',
+    })
+    const cashier = await cashierClient()
+    const event = (id: string, payload: unknown) => ({
+      id,
+      deviceId: 'dev-phone',
+      userId: owner.session.user.id,
+      deviceSeq: 1,
+      type: 'stock.received' as const,
+      payload,
+      occurredAt: new Date().toISOString(),
+    })
+    const pushed = await owner.api.pushEvents({
+      deviceTime: new Date().toISOString(),
+      events: [event('good', { productId: 'p', pieces: 2 }), event('bad', {})],
+    })
+    expect(pushed.results).toMatchObject([
+      { id: 'good', status: 'accepted', serverSeq: 1 },
+      { id: 'bad', status: 'rejected', reason: 'invalid' },
+    ])
+    const pulled = await cashier.api.pullEvents(0)
+    expect(pulled.events.map((e) => e.id)).toEqual(['good'])
+
+    await owner.api.putPhoto('photo-1', 'AAAA')
+    expect(await cashier.api.getPhoto('photo-1')).toEqual({ data: 'AAAA', bytes: 3 })
+    expect(await cashier.api.getPhoto('nothing')).toBeNull()
   })
 })

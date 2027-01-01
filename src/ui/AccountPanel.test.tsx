@@ -44,7 +44,7 @@ describe('AccountPanel', () => {
   it('refuses a short new password without calling the server', async () => {
     const changePassword = vi.fn(async () => {})
     renderPanel(makeFakeApi({ changePassword }))
-    await fill(userEvent.setup(), 'maria-pass-1', 'short')
+    await fill(userEvent.setup(), 'Maria-pass-1', 'short')
     expect(await screen.findByText(t('account.tooShort'))).toBeInTheDocument()
     expect(changePassword).not.toHaveBeenCalled()
   })
@@ -52,7 +52,7 @@ describe('AccountPanel', () => {
   it('refuses two different new passwords without calling the server', async () => {
     const changePassword = vi.fn(async () => {})
     renderPanel(makeFakeApi({ changePassword }))
-    await fill(userEvent.setup(), 'maria-pass-1', 'another-pass-1', 'another-pass-2')
+    await fill(userEvent.setup(), 'Maria-pass-1', 'Another-pass-1', 'another-pass-2')
     expect(await screen.findByText(t('account.mismatch'))).toBeInTheDocument()
     expect(changePassword).not.toHaveBeenCalled()
   })
@@ -62,16 +62,16 @@ describe('AccountPanel', () => {
       throw new ApiError(401, 'invalid_credentials', 'The current password is wrong')
     })
     renderPanel(makeFakeApi({ changePassword }))
-    await fill(userEvent.setup(), 'wrong-current', 'another-pass-1')
+    await fill(userEvent.setup(), 'wrong-current', 'Another-pass-1')
     expect(await screen.findByText(t('account.wrongCurrent'))).toBeInTheDocument()
   })
 
   it('changes the password, confirms, and empties the boxes', async () => {
     const changePassword = vi.fn(async () => {})
     renderPanel(makeFakeApi({ changePassword }))
-    await fill(userEvent.setup(), 'maria-pass-1', 'another-pass-1')
+    await fill(userEvent.setup(), 'Maria-pass-1', 'Another-pass-1')
     expect(await screen.findByText(t('account.changed'))).toBeInTheDocument()
-    expect(changePassword).toHaveBeenCalledWith('maria-pass-1', 'another-pass-1')
+    expect(changePassword).toHaveBeenCalledWith('Maria-pass-1', 'Another-pass-1')
     expect(screen.getByLabelText(t('account.current'))).toHaveValue('')
   })
 
@@ -80,7 +80,7 @@ describe('AccountPanel', () => {
       throw new NetworkError()
     })
     renderPanel(makeFakeApi({ changePassword }))
-    await fill(userEvent.setup(), 'maria-pass-1', 'another-pass-1')
+    await fill(userEvent.setup(), 'Maria-pass-1', 'Another-pass-1')
     expect(await screen.findByText(t('signin.needsInternet'))).toBeInTheDocument()
   })
 

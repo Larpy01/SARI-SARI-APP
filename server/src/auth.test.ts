@@ -16,7 +16,7 @@ beforeEach(() => reset())
 
 const phone: DeviceInfo = { id: 'dev-phone', name: 'iPhone' }
 const ipad: DeviceInfo = { id: 'dev-ipad', name: 'iPad' }
-const maria = { username: 'Maria', displayName: 'Maria Santos', password: 'right-pass-1' }
+const maria = { username: 'Maria', displayName: 'Maria Santos', password: 'Right-pass-1' }
 
 const setup = () => setupFirstOwner(db, maria, phone)
 
@@ -49,7 +49,7 @@ describe('first owner setup', () => {
     const session = await setup()
     const [user] = await db.query(`select password_hash from users`)
     expect(String(user.password_hash)).toMatch(/^\$2/)
-    expect(String(user.password_hash)).not.toContain('right-pass-1')
+    expect(String(user.password_hash)).not.toContain('Right-pass-1')
     const [row] = await db.query(`select token_hash from sessions`)
     expect(row.token_hash).not.toBe(session.token)
     expect(String(row.token_hash)).toHaveLength(64)
@@ -57,7 +57,7 @@ describe('first owner setup', () => {
 
   it('refuses a short password and a bad username', async () => {
     expect(() => validatePassword('1234567')).toThrow(ApiError)
-    expect(() => validatePassword('12345678')).not.toThrow()
+    expect(() => validatePassword('K9mq2xa!')).not.toThrow()
     expect(() => validateUsername('ab')).toThrow(ApiError)
     expect(() => validateUsername('bad name')).toThrow(ApiError)
     expect(() => validateUsername('maria.s-1_x')).not.toThrow()
@@ -73,7 +73,7 @@ describe('login', () => {
   })
 
   it('works, ignoring the case of the username, and registers the device', async () => {
-    const session = await login(db, { username: 'MARIA', password: 'right-pass-1' }, ipad)
+    const session = await login(db, { username: 'MARIA', password: 'Right-pass-1' }, ipad)
     expect((await authenticate(db, session.token))?.deviceId).toBe('dev-ipad')
     const devices = await db.query(`select name from devices where id = 'dev-ipad'`)
     expect(devices[0].name).toBe('iPad')
@@ -91,10 +91,10 @@ describe('login', () => {
     for (let i = 0; i < 5; i++) {
       await apiError(login(db, { username: 'maria', password: 'wrong-pass' }, ipad))
     }
-    const locked = await apiError(login(db, { username: 'maria', password: 'right-pass-1' }, ipad))
+    const locked = await apiError(login(db, { username: 'maria', password: 'Right-pass-1' }, ipad))
     expect(locked).toMatchObject({ status: 429, code: 'locked' })
     await db.query(`update users set locked_until = now() - interval '1 minute'`)
-    await login(db, { username: 'maria', password: 'right-pass-1' }, ipad)
+    await login(db, { username: 'maria', password: 'Right-pass-1' }, ipad)
     const [user] = await db.query(`select failed_logins, locked_until from users`)
     expect(user.failed_logins).toBe(0)
     expect(user.locked_until).toBeNull()
@@ -104,24 +104,24 @@ describe('login', () => {
     for (let i = 0; i < 4; i++) {
       await apiError(login(db, { username: 'maria', password: 'wrong-pass' }, ipad))
     }
-    await login(db, { username: 'maria', password: 'right-pass-1' }, ipad)
+    await login(db, { username: 'maria', password: 'Right-pass-1' }, ipad)
     await apiError(login(db, { username: 'maria', password: 'wrong-pass' }, ipad))
-    await login(db, { username: 'maria', password: 'right-pass-1' }, ipad)
+    await login(db, { username: 'maria', password: 'Right-pass-1' }, ipad)
   })
 
   it('refuses a deactivated user and stops her old tokens (review focus 5)', async () => {
-    const session = await login(db, { username: 'maria', password: 'right-pass-1' }, ipad)
+    const session = await login(db, { username: 'maria', password: 'Right-pass-1' }, ipad)
     await db.query(`update users set active = false`)
     expect(await authenticate(db, session.token)).toBeNull()
-    const e = await apiError(login(db, { username: 'maria', password: 'right-pass-1' }, ipad))
+    const e = await apiError(login(db, { username: 'maria', password: 'Right-pass-1' }, ipad))
     expect(e.code).toBe('invalid_credentials')
   })
 
   it('refuses a revoked device and stops tokens on a device revoked later (review focus 5)', async () => {
-    const session = await login(db, { username: 'maria', password: 'right-pass-1' }, ipad)
+    const session = await login(db, { username: 'maria', password: 'Right-pass-1' }, ipad)
     await db.query(`update devices set revoked = true where id = 'dev-ipad'`)
     expect(await authenticate(db, session.token)).toBeNull()
-    const e = await apiError(login(db, { username: 'maria', password: 'right-pass-1' }, ipad))
+    const e = await apiError(login(db, { username: 'maria', password: 'Right-pass-1' }, ipad))
     expect(e).toMatchObject({ status: 403, code: 'device_revoked' })
   })
 })
@@ -133,7 +133,7 @@ describe('tokens', () => {
     await db.query(`update sessions set expires_at = now() - interval '1 day'`)
     expect(await authenticate(db, session.token)).toBeNull()
 
-    const fresh = await login(db, { username: 'maria', password: 'right-pass-1' }, phone)
+    const fresh = await login(db, { username: 'maria', password: 'Right-pass-1' }, phone)
     expect(await authenticate(db, fresh.token)).not.toBeNull()
     await logout(db, fresh.token)
     expect(await authenticate(db, fresh.token)).toBeNull()
@@ -142,8 +142,8 @@ describe('tokens', () => {
 
   it('keeps each device on its own session', async () => {
     await setup()
-    const a = await login(db, { username: 'maria', password: 'right-pass-1' }, phone)
-    const b = await login(db, { username: 'maria', password: 'right-pass-1' }, ipad)
+    const a = await login(db, { username: 'maria', password: 'Right-pass-1' }, phone)
+    const b = await login(db, { username: 'maria', password: 'Right-pass-1' }, ipad)
     await logout(db, a.token)
     expect(await authenticate(db, a.token)).toBeNull()
     expect((await authenticate(db, b.token))?.deviceId).toBe('dev-ipad')

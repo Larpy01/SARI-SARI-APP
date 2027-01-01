@@ -10,7 +10,7 @@ import type { StoreDb } from './schema'
 export async function recordEvent(db: StoreDb, input: AppendInput): Promise<StoreEvent> {
   return db.transaction(
     'rw',
-    [db.events, db.meta, db.products, db.stock, db.sales, db.settings],
+    [db.events, db.meta, db.products, db.stock, db.movements, db.sales, db.settings],
     async () => {
       if (input.id) {
         const existing = await db.events.get(input.id)

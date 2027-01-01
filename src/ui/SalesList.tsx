@@ -1,13 +1,21 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
-import { getAllowSellAtZero, setAllowSellAtZero, voidSale, type Ctx } from '../commands'
+import {
+  countedSinceSale,
+  getAllowSellAtZero,
+  setAllowSellAtZero,
+  voidSale,
+  type Ctx,
+} from '../commands'
 import type { SaleRow } from '../db/schema'
 import { formatPeso } from '../domain/money'
 import { can } from '../domain/permissions'
 import { today as currentDay } from '../domain/time'
 import { t } from '../i18n/t'
-import { summarize } from '../reports/summary'
+import { addDays, summarize } from '../reports/summary'
 import SaleDetails from './SaleDetails'
+import VoidReturnDialog from './VoidReturnDialog'
+import Skeleton from './Skeleton'
 
 function paymentText(sale: SaleRow): string {
   const p = sale.payment
@@ -15,25 +23,51 @@ function paymentText(sale: SaleRow): string {
   return `${t(`wallet.${p.wallet}` as const)} ${p.reference}`
 }
 
+/** "Dec 27, 2026" for a YYYY-MM-DD business day. */
+const dayText = (day: string) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString('en-PH', {
+    timeZone: 'UTC',
+    dateStyle: 'medium',
+  })
+
 export default function SalesList({ ctx }: { ctx: Ctx }) {
+  // null means today, so a screen left open moves to the new day after midnight.
+  const [pickedDay, setPickedDay] = useState<string | null>(null)
+  const today = currentDay()
+  const day = pickedDay ?? today
+  const isToday = day === today
   const sales = useLiveQuery(async () => {
-    const today = currentDay()
-    const rows = await ctx.db.sales.where('businessDay').equals(today).toArray()
+    const rows = await ctx.db.sales.where('businessDay').equals(day).toArray()
     return rows.sort((a, b) => b.recordedAt.localeCompare(a.recordedAt))
-  }, [ctx.db])
+  }, [ctx.db, day])
   const allowZero = useLiveQuery(() => getAllowSellAtZero(ctx.db), [ctx.db])
   const [voidingId, setVoidingId] = useState<string | null>(null)
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
   const [openId, setOpenId] = useState<string | null>(null)
-  const today = currentDay()
-  const totals = summarize(sales ?? [], [], today, today)
+  const [asking, setAsking] = useState<{ saleId: string; counted: boolean } | null>(null)
+  const totals = summarize(sales ?? [], [], day, day)
   const open = sales?.find((s) => s.id === openId)
 
-  async function confirmVoid(saleId: string) {
+  function showDay(next: string) {
+    // An empty or future date means today.
+    setPickedDay(next && next < today ? next : null)
+    setVoidingId(null)
+    setAsking(null)
+    setOpenId(null)
+    setError('')
+  }
+
+  async function askReturned(sale: SaleRow) {
     if (!reason.trim()) return setError(t('sales.reasonRequired'))
+    setError('')
+    setAsking({ saleId: sale.id, counted: await countedSinceSale(ctx.db, sale) })
+  }
+
+  async function confirmVoid(saleId: string, returned: boolean) {
+    setAsking(null)
     try {
-      await voidSale(ctx, saleId, reason)
+      await voidSale(ctx, saleId, reason, returned)
       setVoidingId(null)
       setReason('')
       setError('')
@@ -54,9 +88,36 @@ export default function SalesList({ ctx }: { ctx: Ctx }) {
           {t('settings.allowZero')}
         </label>
       )}
+      {can(ctx.user.role, 'sales.history') && (
+        <div className="segments" role="group" aria-label={t('sales.day')}>
+          {(
+            [
+              [today, 'report.today'],
+              [addDays(today, -1), 'sales.yesterday'],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={day === value}
+              className={day === value ? 'primary' : ''}
+              onClick={() => showDay(value)}
+            >
+              {t(label)}
+            </button>
+          ))}
+          <input
+            type="date"
+            aria-label={t('sales.pickDay')}
+            value={day}
+            max={today}
+            onChange={(e) => showDay(e.target.value)}
+          />
+        </div>
+      )}
       <dl className="kpis">
         <div className="kpi main">
-          <dt>{t('sales.total')}</dt>
+          <dt>{t(isToday ? 'sales.total' : 'sales.totalDay')}</dt>
           <dd data-testid="sales-total">{formatPeso(totals.totalCentavos)}</dd>
         </div>
         <div className="kpi">
@@ -72,8 +133,9 @@ export default function SalesList({ ctx }: { ctx: Ctx }) {
           <dd>{totals.count}</dd>
         </div>
       </dl>
-      <h2>{t('sales.title')}</h2>
-      {sales?.length === 0 && <p>{t('sales.none')}</p>}
+      <h2>{isToday ? t('sales.title') : t('sales.titleDay', { date: dayText(day) })}</h2>
+      {!sales && <Skeleton />}
+      {sales?.length === 0 && <p>{t(isToday ? 'sales.none' : 'sales.noneDay')}</p>}
       <ul className="list">
         {sales?.map((sale) => (
           <li key={sale.id}>
@@ -122,11 +184,7 @@ export default function SalesList({ ctx }: { ctx: Ctx }) {
                   </p>
                 )}
                 <div>
-                  <button
-                    type="button"
-                    className="primary"
-                    onClick={() => void confirmVoid(sale.id)}
-                  >
+                  <button type="button" className="primary" onClick={() => void askReturned(sale)}>
                     {t('sales.voidConfirm')}
                   </button>{' '}
                   <button
@@ -144,6 +202,13 @@ export default function SalesList({ ctx }: { ctx: Ctx }) {
           </li>
         ))}
       </ul>
+      {asking && (
+        <VoidReturnDialog
+          counted={asking.counted}
+          onAnswer={(returned) => void confirmVoid(asking.saleId, returned)}
+          onCancel={() => setAsking(null)}
+        />
+      )}
       {open && <SaleDetails sale={open} onClose={() => setOpenId(null)} />}
     </section>
   )

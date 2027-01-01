@@ -77,13 +77,13 @@ describe('UsersPanel', () => {
     await screen.findByText('Maria Santos')
     await user.type(screen.getByLabelText(t('users.name')), '  Cora Lim ')
     await user.type(screen.getByLabelText(t('users.username')), 'cora')
-    await user.type(screen.getByLabelText(t('users.password')), 'cora-pass-123')
+    await user.type(screen.getByLabelText(t('users.password')), 'Cora-pass-123')
     await user.click(screen.getByRole('button', { name: t('users.addButton') }))
     expect(await screen.findByText('Cora Lim', { selector: 'span' })).toBeInTheDocument()
     expect(createCashier).toHaveBeenCalledWith({
       username: 'cora',
       displayName: 'Cora Lim',
-      password: 'cora-pass-123',
+      password: 'Cora-pass-123',
     })
     expect(screen.getByLabelText(t('users.name'))).toHaveValue('')
   })
@@ -102,7 +102,7 @@ describe('UsersPanel', () => {
     expect(await screen.findByText(t('users.passwordTooShort'))).toBeInTheDocument()
     expect(createCashier).not.toHaveBeenCalled()
     await user.clear(screen.getByLabelText(t('users.password')))
-    await user.type(screen.getByLabelText(t('users.password')), 'long-enough-1')
+    await user.type(screen.getByLabelText(t('users.password')), 'Long-enough-1')
     await user.click(screen.getByRole('button', { name: t('users.addButton') }))
     expect(await screen.findByText(t('users.usernameTaken'))).toBeInTheDocument()
   })
@@ -119,10 +119,10 @@ describe('UsersPanel', () => {
     expect(await screen.findByText(t('users.passwordTooShort'))).toBeInTheDocument()
     expect(resetPassword).not.toHaveBeenCalled()
     await user.clear(box)
-    await user.type(box, 'brand-new-pass')
+    await user.type(box, 'Brand-new-pass-1')
     await user.click(screen.getByRole('button', { name: t('users.saveReset') }))
     expect(await screen.findByText(t('users.resetDone', { name: 'Ana Reyes' }))).toBeInTheDocument()
-    expect(resetPassword).toHaveBeenCalledWith('u-ana', 'brand-new-pass')
+    expect(resetPassword).toHaveBeenCalledWith('u-ana', 'Brand-new-pass-1')
   })
 
   it('offers no Deactivate button on your own row (review focus 3)', async () => {

@@ -1,6 +1,6 @@
-# Sari-Sari Store App: Plan 1, Local Store
+# Kasari Store App: Plan 1, Local Store
 
-December 20, 2026. Implements phase 1 of the approved Sari-Sari Store App: Design (https://claude.ai/artifact/BNS2JAeWwsQGvpVi4pmsUW).
+December 20, 2026. Implements phase 1 of the approved Kasari Store App: Design (https://claude.ai/artifact/BNS2JAeWwsQGvpVi4pmsUW).
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -90,7 +90,7 @@ The `.vscode` folder holds four files:
 
 **Interfaces:**
 
-- Produces: `t(key: keyof typeof en): string` in src/i18n/t.ts. `en` contains `'app.title': 'Sari-Sari Store'`. Later tasks add their labels to en.ts and read them through `t`.
+- Produces: `t(key: keyof typeof en): string` in src/i18n/t.ts. `en` contains `'app.title': 'Kasari Store'`. Later tasks add their labels to en.ts and read them through `t`.
 
 - [ ] **Step 1: Create the project**
 
@@ -108,9 +108,9 @@ Use the versions npm resolves and commit package-lock.json. Configure Vitest wit
 
 ```tsx
 it('shows the app title', () => {
-  render(<App />);
-  expect(screen.getByRole('heading', { name: 'Sari-Sari Store' })).toBeInTheDocument();
-});
+  render(<App />)
+  expect(screen.getByRole('heading', { name: 'Kasari Store' })).toBeInTheDocument()
+})
 ```
 
 - [ ] **Step 3: Run `npx vitest run src/App.test.tsx`.** Expected: FAIL (heading not found).
@@ -138,19 +138,19 @@ it('shows the app title', () => {
 - [ ] **Step 1: Write the failing tests**
 
 ```ts
-expect(pesosToCentavos('12.50')).toBe(1250);
-expect(pesosToCentavos('12.5')).toBe(1250);
-expect(pesosToCentavos('75')).toBe(7500);
-expect(pesosToCentavos('12.505')).toBeNull();
-expect(pesosToCentavos('-1')).toBeNull();
-expect(pesosToCentavos('abc')).toBeNull();
-expect(pesosToCentavos('')).toBeNull();
-expect(formatPeso(123450)).toBe('₱1,234.50');
-expect(formatPeso(800)).toBe('₱8.00');
+expect(pesosToCentavos('12.50')).toBe(1250)
+expect(pesosToCentavos('12.5')).toBe(1250)
+expect(pesosToCentavos('75')).toBe(7500)
+expect(pesosToCentavos('12.505')).toBeNull()
+expect(pesosToCentavos('-1')).toBeNull()
+expect(pesosToCentavos('abc')).toBeNull()
+expect(pesosToCentavos('')).toBeNull()
+expect(formatPeso(123450)).toBe('₱1,234.50')
+expect(formatPeso(800)).toBe('₱8.00')
 // review focus 5
-expect(businessDay('2026-12-20T15:30:00Z')).toBe('2026-12-20'); // 11:30 pm Manila
-expect(businessDay('2026-12-20T16:10:00Z')).toBe('2026-12-21'); // 12:10 am Manila
-expect(receiptNumber('TAB1', '2026-12-20', 7)).toBe('TAB1-20261220-0007');
+expect(businessDay('2026-12-20T15:30:00Z')).toBe('2026-12-20') // 11:30 pm Manila
+expect(businessDay('2026-12-20T16:10:00Z')).toBe('2026-12-21') // 12:10 am Manila
+expect(receiptNumber('TAB1', '2026-12-20', 7)).toBe('TAB1-20261220-0007')
 // newId: 36 characters, character at index 14 is '7', and an id made 1 ms later sorts after the first (use fake timers)
 ```
 
@@ -183,16 +183,30 @@ expect(receiptNumber('TAB1', '2026-12-20', 7)).toBe('TAB1-20261220-0007');
 - [ ] **Step 1: Write the failing tests**
 
 ```ts
-expect(() => parsePayload('product.saved', { ...validProduct, sellOptions: [] })).toThrow();
-expect(() => parsePayload('product.saved', { ...validProduct, sellOptions: [{ id: 'a', label: 'Piece', pieces: 1, priceCentavos: -1 }] })).toThrow();
-expect(() => parsePayload('stock.received', { productId: 'p', pieces: 1.5 })).toThrow();
-expect(() => parsePayload('stock.adjusted', { productId: 'p', deltaPieces: 0, reason: 'count' })).toThrow();
-expect(() => parsePayload('sale.created', { ...validSale, payment: { method: 'online', wallet: 'gcash' } })).toThrow(); // reference required
-expect(() => parsePayload('sale.created', { ...validSale, totalCentavos: 1 })).toThrow(); // total must equal the sum of lines
-expect(parsePayload('stock.received', { productId: 'p', pieces: 20 })).toEqual({ productId: 'p', pieces: 20 });
+expect(() => parsePayload('product.saved', { ...validProduct, sellOptions: [] })).toThrow()
+expect(() =>
+  parsePayload('product.saved', {
+    ...validProduct,
+    sellOptions: [{ id: 'a', label: 'Piece', pieces: 1, priceCentavos: -1 }],
+  }),
+).toThrow()
+expect(() => parsePayload('stock.received', { productId: 'p', pieces: 1.5 })).toThrow()
+expect(() =>
+  parsePayload('stock.adjusted', { productId: 'p', deltaPieces: 0, reason: 'count' }),
+).toThrow()
+expect(() =>
+  parsePayload('sale.created', { ...validSale, payment: { method: 'online', wallet: 'gcash' } }),
+).toThrow() // reference required
+expect(() => parsePayload('sale.created', { ...validSale, totalCentavos: 1 })).toThrow() // total must equal the sum of lines
+expect(parsePayload('stock.received', { productId: 'p', pieces: 20 })).toEqual({
+  productId: 'p',
+  pieces: 20,
+})
 // permissions
-for (const p of ['product.price', 'sale.void', 'stock.adjust', 'settings.manage']) expect(can('cashier', p)).toBe(false);
-for (const p of ['sale.create', 'product.add', 'stock.receive']) expect(can('cashier', p)).toBe(true);
+for (const p of ['product.price', 'sale.void', 'stock.adjust', 'settings.manage'])
+  expect(can('cashier', p)).toBe(false)
+for (const p of ['sale.create', 'product.add', 'stock.receive'])
+  expect(can('cashier', p)).toBe(true)
 // the owner can do every permission
 ```
 
@@ -223,19 +237,39 @@ for (const p of ['sale.create', 'product.add', 'stock.receive']) expect(can('cas
 - [ ] **Step 1: Write the failing tests** (a fresh `openStoreDb('test-' + newId())` per test)
 
 ```ts
-const a = await appendEvent(db, { type: 'stock.received', payload: { productId: 'p', pieces: 5 }, userId: 'u1' });
-const b = await appendEvent(db, { type: 'stock.received', payload: { productId: 'p', pieces: 1 }, userId: 'u1' });
-expect([a.deviceSeq, b.deviceSeq]).toEqual([1, 2]);
-expect(a.deviceId).toBe(b.deviceId);
-expect(a.syncState).toBe('pending');
-expect((await pendingEvents(db)).length).toBe(2);
+const a = await appendEvent(db, {
+  type: 'stock.received',
+  payload: { productId: 'p', pieces: 5 },
+  userId: 'u1',
+})
+const b = await appendEvent(db, {
+  type: 'stock.received',
+  payload: { productId: 'p', pieces: 1 },
+  userId: 'u1',
+})
+expect([a.deviceSeq, b.deviceSeq]).toEqual([1, 2])
+expect(a.deviceId).toBe(b.deviceId)
+expect(a.syncState).toBe('pending')
+expect((await pendingEvents(db)).length).toBe(2)
 // same id twice stores one row and returns the first event
-const c1 = await appendEvent(db, { id: 'fixed', type: 'stock.received', payload: { productId: 'p', pieces: 2 }, userId: 'u1' });
-const c2 = await appendEvent(db, { id: 'fixed', type: 'stock.received', payload: { productId: 'p', pieces: 2 }, userId: 'u1' });
-expect(c2.deviceSeq).toBe(c1.deviceSeq);
-expect(await db.events.count()).toBe(3);
-await expect(appendEvent(db, { type: 'stock.received', payload: { productId: 'p', pieces: 0 }, userId: 'u1' })).rejects.toThrow();
-expect((await ensureDevice(db)).deviceCode).toMatch(/^[0-9A-F]{4}$/);
+const c1 = await appendEvent(db, {
+  id: 'fixed',
+  type: 'stock.received',
+  payload: { productId: 'p', pieces: 2 },
+  userId: 'u1',
+})
+const c2 = await appendEvent(db, {
+  id: 'fixed',
+  type: 'stock.received',
+  payload: { productId: 'p', pieces: 2 },
+  userId: 'u1',
+})
+expect(c2.deviceSeq).toBe(c1.deviceSeq)
+expect(await db.events.count()).toBe(3)
+await expect(
+  appendEvent(db, { type: 'stock.received', payload: { productId: 'p', pieces: 0 }, userId: 'u1' }),
+).rejects.toThrow()
+expect((await ensureDevice(db)).deviceCode).toMatch(/^[0-9A-F]{4}$/)
 ```
 
 - [ ] **Step 2: Run `npx vitest run src/db/eventStore.test.ts`.** Expected: FAIL.
@@ -368,9 +402,9 @@ expect((await ensureDevice(db)).deviceCode).toMatch(/^[0-9A-F]{4}$/);
 - [ ] **Step 1: Write the failing tests**
 
 ```ts
-expect(fitWithin(4032, 3024)).toEqual({ width: 640, height: 480 });
-expect(fitWithin(3024, 4032)).toEqual({ width: 480, height: 640 });
-expect(fitWithin(500, 400)).toEqual({ width: 500, height: 400 });
+expect(fitWithin(4032, 3024)).toEqual({ width: 640, height: 480 })
+expect(fitWithin(3024, 4032)).toEqual({ width: 480, height: 640 })
+expect(fitWithin(500, 400)).toEqual({ width: 500, height: 400 })
 // savePhoto returns an id, bytes equal to blob.size, and the row can be read back
 ```
 
@@ -504,7 +538,7 @@ expect(fitWithin(500, 400)).toEqual({ width: 500, height: 400 });
 
 **Interfaces:**
 
-- Produces: a PWA manifest (`name` 'Sari-Sari Store', `short_name` 'Sari-Sari', `display` 'standalone', icons 192 and 512, `lang` 'en') and a service worker that precaches the whole app. `registerType` is `'prompt'`, with a small banner that says an update is ready, so the app never reloads in the middle of a sale. `check:pwa` exits non-zero when the checks below fail.
+- Produces: a PWA manifest (`name` 'Kasari Store', `short_name` 'Kasari', `display` 'standalone', icons 192 and 512, `lang` 'en') and a service worker that precaches the whole app. `registerType` is `'prompt'`, with a small banner that says an update is ready, so the app never reloads in the middle of a sale. `check:pwa` exits non-zero when the checks below fail.
 
 - [ ] **Step 1: Write `scripts/check-pwa.mjs`** (the failing check): after a build, assert that dist contains `manifest.webmanifest` with `display === 'standalone'` and two icons, a service worker file, and a precache list that includes `index.html`.
 - [ ] **Step 2: Run `npm run build && npm run check:pwa`.** Expected: FAIL (no manifest yet).
@@ -529,11 +563,11 @@ This task needs the owner. A free host for the built files must be chosen first,
 
 Each is written after the previous one ships.
 
-| Plan | Phase | Adds |
-|---|---|---|
-| 2 | Sync and accounts | Neon database, server function, sign-in and roles, push and pull of events, Needs Attention list, cloud backup |
-| 3 | Utang, cash, load | Utang ledger (Owner accounts only), GCash and Maya fee charts, cash-in/out, load, withdrawals log, family use, drawer count |
-| 4 | Today dashboard | Owner phone summary with sync status per device |
-| 5 | Barcode and lookup | Barcode scanning, Open Food Facts lookup, Gemini photo suggestions |
-| 6 | Assistant | Gemini chat with read-only tools, owner only |
-| 7 | Hardening | Export and restore, install guide, Filipino and Bisaya labels, performance checks |
+| Plan | Phase              | Adds                                                                                                                        |
+| ---- | ------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| 2    | Sync and accounts  | Neon database, server function, sign-in and roles, push and pull of events, Needs Attention list, cloud backup              |
+| 3    | Utang, cash, load  | Utang ledger (Owner accounts only), GCash and Maya fee charts, cash-in/out, load, withdrawals log, family use, drawer count |
+| 4    | Today dashboard    | Owner phone summary with sync status per device                                                                             |
+| 5    | Barcode and lookup | Barcode scanning, Open Food Facts lookup, Gemini photo suggestions                                                          |
+| 6    | Assistant          | Gemini chat with read-only tools, owner only                                                                                |
+| 7    | Hardening          | Export and restore, install guide, Filipino and Bisaya labels, performance checks                                           |

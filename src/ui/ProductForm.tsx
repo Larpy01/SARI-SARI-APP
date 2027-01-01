@@ -163,6 +163,7 @@ export default function ProductForm({
             aria-label={`${t('product.optionPieces')} ${i + 1}`}
             inputMode="numeric"
             value={o.pieces}
+            disabled={priceLocked}
             onChange={(e) => setOption(i, { pieces: e.target.value })}
           />
           <input
@@ -197,15 +198,17 @@ export default function ProductForm({
         {t('product.addOption')}
       </button>
 
-      <label>
-        {t('product.cost')}
-        <input
-          inputMode="decimal"
-          value={cost}
-          disabled={priceLocked}
-          onChange={(e) => setCost(e.target.value)}
-        />
-      </label>
+      {can(ctx.user.role, 'cost.view') && (
+        <label>
+          {t('product.cost')}
+          <input
+            inputMode="decimal"
+            value={cost}
+            disabled={priceLocked}
+            onChange={(e) => setCost(e.target.value)}
+          />
+        </label>
+      )}
       <label>
         {t('product.reorder')}
         <input inputMode="numeric" value={reorder} onChange={(e) => setReorder(e.target.value)} />

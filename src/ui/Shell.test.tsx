@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { saveProduct, type Ctx } from '../commands'
 import { openStoreDb, type StoreDb } from '../db/schema'
@@ -138,5 +138,48 @@ describe('Shell', () => {
     await user.click(screen.getByRole('button', { name: t('nav.settings') }))
     expect(await screen.findByText(t('account.passwordTitle'))).toBeInTheDocument()
     expect(screen.getByRole('button', { name: t('account.signOut') })).toBeInTheDocument()
+  })
+
+  async function signedIn() {
+    await saveSession(db, ownerSession)
+    const user = userEvent.setup()
+    render(
+      <SessionProvider db={db} api={makeFakeApi()} onTokenChange={() => {}}>
+        <Shell ctx={ctx} persist={async () => true} />
+      </SessionProvider>,
+    )
+    await screen.findByRole('button', { name: /Maria Santos/ })
+    return user
+  }
+
+  it('groups the pages under headings', async () => {
+    await signedIn()
+    const expected = [
+      ['nav.groupOverview', ['nav.overview']],
+      ['nav.groupSales', ['nav.sell', 'nav.sales']],
+      ['nav.groupInventory', ['nav.products', 'nav.stock']],
+      ['nav.groupReports', ['nav.reports']],
+    ] as const
+    for (const [heading, pages] of expected) {
+      const group = screen.getByRole('group', { name: t(heading) })
+      expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(
+        pages.map((page) => t(page)),
+      )
+    }
+  })
+
+  it('hides the owner groups from a cashier', async () => {
+    ctx = { db, user: { id: 'cash1', role: 'cashier' } }
+    render(<Shell ctx={ctx} persist={async () => true} />)
+    await screen.findByRole('group', { name: t('nav.groupSales') })
+    expect(screen.queryByRole('group', { name: t('nav.groupOverview') })).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: t('nav.groupReports') })).not.toBeInTheDocument()
+  })
+
+  it('shows Dark mode only inside the account menu when signed in', async () => {
+    const user = await signedIn()
+    expect(screen.queryByRole('switch', { name: t('theme.dark') })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Maria Santos/ }))
+    expect(screen.getAllByRole('switch', { name: t('theme.dark') })).toHaveLength(1)
   })
 })

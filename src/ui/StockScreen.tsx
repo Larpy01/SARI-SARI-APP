@@ -4,6 +4,7 @@ import { adjustStock, receiveStock, type Ctx } from '../commands'
 import { availablePieces, isMismatch } from '../db/projections'
 import { can } from '../domain/permissions'
 import { t } from '../i18n/t'
+import Skeleton from './Skeleton'
 
 const wholeNumber = /^\d+$/
 
@@ -24,7 +25,13 @@ export default function StockScreen({ ctx }: { ctx: Ctx }) {
   const [done, setDone] = useState('')
   const [busy, setBusy] = useState(false)
 
-  if (!data) return null
+  if (!data) {
+    return (
+      <section className="screen">
+        <Skeleton />
+      </section>
+    )
+  }
   const { products, stock } = data
   if (products.length === 0) {
     return (

@@ -14,7 +14,7 @@ import StorageWarning from './StorageWarning'
 import ProductsScreen from './ProductsScreen'
 import SalesList from './SalesList'
 import SellScreen from './SellScreen'
-import SettingsScreen from './SettingsScreen'
+import SettingsScreen, { type SettingsSection } from './SettingsScreen'
 import StockScreen from './StockScreen'
 import SyncBadge from './SyncBadge'
 import ThemeSwitch from './ThemeSwitch'
@@ -22,14 +22,31 @@ import { useCart } from './useCart'
 
 type Tab = 'sell' | 'products' | 'stock' | 'sales' | 'overview' | 'reports' | 'settings'
 
-const tabs: { id: Tab; label: LabelKey }[] = [
-  { id: 'sell', label: 'nav.sell' },
-  { id: 'products', label: 'nav.products' },
-  { id: 'stock', label: 'nav.stock' },
-  { id: 'sales', label: 'nav.sales' },
-  { id: 'overview', label: 'nav.overview' },
-  { id: 'reports', label: 'nav.reports' },
-  { id: 'settings', label: 'nav.settings' },
+// Sidebar sections, in order. Settings has no heading: signed in, it lives in the account menu.
+const groups: { id: string; label?: LabelKey; pages: { id: Tab; label: LabelKey }[] }[] = [
+  {
+    id: 'overview',
+    label: 'nav.groupOverview',
+    pages: [{ id: 'overview', label: 'nav.overview' }],
+  },
+  {
+    id: 'sales',
+    label: 'nav.groupSales',
+    pages: [
+      { id: 'sell', label: 'nav.sell' },
+      { id: 'sales', label: 'nav.sales' },
+    ],
+  },
+  {
+    id: 'inventory',
+    label: 'nav.groupInventory',
+    pages: [
+      { id: 'products', label: 'nav.products' },
+      { id: 'stock', label: 'nav.stock' },
+    ],
+  },
+  { id: 'reports', label: 'nav.groupReports', pages: [{ id: 'reports', label: 'nav.reports' }] },
+  { id: 'settings', pages: [{ id: 'settings', label: 'nav.settings' }] },
 ]
 
 const COLLAPSE_KEY = 'sarisari.sidebarCollapsed'
@@ -80,13 +97,16 @@ export default function Shell({
     focusFind.current = false
   }, [collapsed])
 
-  function go(next: Tab) {
+  const [section, setSection] = useState<SettingsSection>('account')
+
+  function go(next: Tab, settings: SettingsSection = 'account') {
+    setSection(settings)
     setTab(next)
     setAsked((now) => ({ text: '', n: now.n }))
   }
 
   // Signed in, Settings lives in the account menu. Overview and Reports are for the owner.
-  const visible = tabs.filter(({ id }) => {
+  const visible = groups.filter(({ id }) => {
     if (id === 'settings') return !signedIn
     if (id === 'overview' || id === 'reports') return owner
     return true
@@ -155,25 +175,41 @@ export default function Shell({
             />
           </form>
         )}
-        {visible.map(({ id, label }) => (
-          <button
-            key={id}
-            type="button"
-            aria-current={tab === id ? 'page' : undefined}
-            className={id === 'overview' || id === 'reports' ? 'wide-tab' : undefined}
-            title={collapsed ? t(label) : undefined}
-            aria-describedby={id === 'stock' && lowCount ? 'low-count' : undefined}
-            onClick={() => go(id)}
-          >
-            <NavIcon name={id} />
-            <span className="nav-label">{t(label)}</span>
-            {id === 'stock' && !!lowCount && (
-              <span className="count" aria-hidden="true">
-                {lowCount}
-              </span>
-            )}
-          </button>
-        ))}
+        <div className="nav-scroll">
+          {visible.map((group) => (
+            <div
+              key={group.id}
+              className="nav-group"
+              role="group"
+              aria-labelledby={group.label ? `nav-group-${group.id}` : undefined}
+            >
+              {group.label && (
+                <p className="nav-heading" id={`nav-group-${group.id}`}>
+                  {t(group.label)}
+                </p>
+              )}
+              {group.pages.map(({ id, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-current={tab === id ? 'page' : undefined}
+                  className={id === 'overview' || id === 'reports' ? 'wide-tab' : undefined}
+                  title={collapsed ? t(label) : undefined}
+                  aria-describedby={id === 'stock' && lowCount ? 'low-count' : undefined}
+                  onClick={() => go(id)}
+                >
+                  <NavIcon name={id} />
+                  <span className="nav-label">{t(label)}</span>
+                  {id === 'stock' && !!lowCount && (
+                    <span className="count" aria-hidden="true">
+                      {lowCount}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
         {!!lowCount && (
           <span id="low-count" className="visually-hidden">
             {t('report.lowStock')}: {lowCount}
@@ -188,23 +224,20 @@ export default function Shell({
             onSignOut={() => void session.signOut()}
           />
         )}
-        <ThemeSwitch className="rail-switch" />
+        {!signedIn && <ThemeSwitch className="rail-switch" />}
       </nav>
       <main className="shell-main">
-        <SyncBadge db={ctx.db} />
+        <SyncBadge db={ctx.db} onOpen={signedIn ? () => go('settings', 'sync') : undefined} />
         {persistent === false && <StorageWarning />}
-        {tab === 'sell' && <SellScreen
-            key={asked.n}
-            ctx={ctx}
-            cartState={cartState}
-            initialSearch={asked.text}
-          />}
+        {tab === 'sell' && (
+          <SellScreen key={asked.n} ctx={ctx} cartState={cartState} initialSearch={asked.text} />
+        )}
         {tab === 'products' && <ProductsScreen ctx={ctx} />}
         {tab === 'stock' && <StockScreen ctx={ctx} />}
         {tab === 'sales' && <SalesList ctx={ctx} />}
         {tab === 'overview' && owner && <OverviewScreen ctx={ctx} />}
         {tab === 'reports' && owner && <ReportsScreen ctx={ctx} />}
-        {tab === 'settings' && <SettingsScreen ctx={ctx} />}
+        {tab === 'settings' && <SettingsScreen key={section} ctx={ctx} initialSection={section} />}
       </main>
     </div>
   )

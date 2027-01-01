@@ -60,7 +60,7 @@ export default function AccountMenu({
               {t(`nav.${page}`)}
             </button>
           ))}
-          <ThemeSwitch className="phone-only" />
+          <ThemeSwitch />
           <div className="languages" role="group" aria-label={t('lang.title')}>
             <p>{t('lang.title')}</p>
             {LANGUAGES.map(({ id, name }) => (

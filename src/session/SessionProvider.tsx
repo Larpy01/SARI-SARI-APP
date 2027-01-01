@@ -47,7 +47,8 @@ export function SessionProvider({
 
   useEffect(() => {
     void (async () => {
-      const stored = await loadSession(db)
+      // An unreadable database counts as signed out, so the app never stays on "Loading".
+      const stored = await loadSession(db).catch(() => null)
       if (!mounted.current) return
       if (!stored) return checkStatus()
       onTokenChange(stored.token)

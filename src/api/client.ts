@@ -1,4 +1,13 @@
-import type { AuthUser, DeviceDetails, DeviceSummary, Session, UserSummary } from './types'
+import type {
+  AuthUser,
+  DeviceDetails,
+  DeviceSummary,
+  PullResponse,
+  PushResponse,
+  Session,
+  UserSummary,
+  WireEvent,
+} from './types'
 
 export type { AuthUser, DeviceSummary, Session, UserSummary } from './types'
 
@@ -53,6 +62,10 @@ export interface ApiClient {
   listDevices(): Promise<DeviceSummary[]>
   revokeDevice(deviceId: string): Promise<void>
   restoreDevice(deviceId: string): Promise<void>
+  pushEvents(input: { deviceTime: string; events: WireEvent[] }): Promise<PushResponse>
+  pullEvents(after: number, limit?: number): Promise<PullResponse>
+  putPhoto(id: string, base64: string): Promise<void>
+  getPhoto(id: string): Promise<{ data: string; bytes: number } | null>
 }
 
 export interface ApiOptions {
@@ -135,6 +148,23 @@ export function createApiClient(options: ApiOptions): ApiClient {
     },
     restoreDevice: async (deviceId) => {
       await request('POST', `/api/devices/${id(deviceId)}/restore`)
+    },
+    pushEvents: (input) => request('POST', '/api/sync/push', input),
+    pullEvents: (after, limit) =>
+      request(
+        'GET',
+        `/api/sync/pull?after=${after}${limit === undefined ? '' : `&limit=${limit}`}`,
+      ),
+    putPhoto: async (photoId, data) => {
+      await request('PUT', `/api/photos/${id(photoId)}`, { data })
+    },
+    getPhoto: async (photoId) => {
+      try {
+        return await request('GET', `/api/photos/${id(photoId)}`)
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return null
+        throw error
+      }
     },
   }
 }

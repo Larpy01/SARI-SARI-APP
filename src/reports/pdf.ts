@@ -115,5 +115,5 @@ export async function downloadReport({ from, to, summary, sales, products, stock
     [t('report.product'), t('report.pieces')],
     products.filter((p) => p.active).map((p) => [p.name, availablePieces(stock.get(p.productId))]),
   )
-  doc.save(`sari-sari-report-${from}-to-${to}.pdf`)
+  doc.save(`kasari-report-${from}-to-${to}.pdf`)
 }

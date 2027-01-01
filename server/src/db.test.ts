@@ -75,3 +75,55 @@ describe('Db.batch', () => {
     expect(rows[0].n).toBe(0)
   })
 })
+
+describe('sync tables', () => {
+  const insert = async (id: string, device = 'd1') => {
+    const [user] = await db.query(`select id from users limit 1`)
+    const rows = await db.query(
+      `insert into events (id, device_id, user_id, device_seq, type, payload, occurred_at)
+       values ($1, $2, $3, 1, 'settings.changed', '{"key":"k","value":true}', now()) returning seq`,
+      [id, device, user.id],
+    )
+    return Number(rows[0].seq)
+  }
+  beforeEach(async () => {
+    await addUser('maria')
+    await db.query(`insert into devices (id, name) values ('d1', 'iPhone')`)
+  })
+
+  it('has the events and photos tables', async () => {
+    const rows = await db.query(
+      `select table_name from information_schema.tables where table_schema = 'public'`,
+    )
+    expect(rows.map((r) => r.table_name)).toEqual(expect.arrayContaining(['events', 'photos']))
+  })
+
+  it('refuses to update or delete an event', async () => {
+    await insert('e1')
+    await expect(db.query(`update events set type = 'x'`)).rejects.toThrow(
+      'events cannot be changed or deleted',
+    )
+    await expect(db.query(`delete from events`)).rejects.toThrow(
+      'events cannot be changed or deleted',
+    )
+  })
+
+  it('numbers events in order, once per id, from a known device', async () => {
+    expect(await insert('e1')).toBeLessThan(await insert('e2'))
+    await expect(insert('e1')).rejects.toThrow()
+    await expect(insert('e3', 'nope')).rejects.toThrow()
+  })
+
+  it('empties events on reset and keeps photo ids unique', async () => {
+    await insert('e1')
+    const photo = () =>
+      db.query(
+        `insert into photos (id, uploaded_by, bytes, data)
+         select 'p1', id, 1, decode('AA==', 'base64') from users limit 1`,
+      )
+    await photo()
+    await expect(photo()).rejects.toThrow()
+    await reset()
+    expect((await db.query(`select count(*)::int as n from events`))[0].n).toBe(0)
+  })
+})

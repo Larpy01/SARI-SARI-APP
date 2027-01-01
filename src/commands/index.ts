@@ -1,10 +1,11 @@
 import { recordEvent } from '../db/record'
 import { availablePieces } from '../db/projections'
 import { ensureDevice } from '../db/eventStore'
-import type { ProductRow, StoreDb } from '../db/schema'
+import type { SaleRow, StoreDb } from '../db/schema'
 import type { SaleCreatedPayload, SaleLine, SellOption } from '../domain/events'
 import { newId } from '../domain/ids'
 import { can, type Permission, type Role } from '../domain/permissions'
+import { changesPrices } from '../domain/pricing'
 import { receiptNumber } from '../domain/receipt'
 import { businessDay } from '../domain/time'
 import { InsufficientStockError, PermissionError } from './errors'
@@ -57,19 +58,10 @@ const allTables = (db: StoreDb) => [
   db.meta,
   db.products,
   db.stock,
+  db.movements,
   db.sales,
   db.settings,
 ]
-
-/** True when a save would change what the product costs or sells for. */
-function changesPrices(existing: ProductRow, input: ProductInput): boolean {
-  if (existing.costCentavos !== input.costCentavos) return true
-  if (existing.sellOptions.length !== input.sellOptions.length) return true
-  return input.sellOptions.some((o) => {
-    const before = existing.sellOptions.find((b) => b.id === o.id)
-    return !before || before.priceCentavos !== o.priceCentavos
-  })
-}
 
 export async function saveProduct(ctx: Ctx, input: ProductInput): Promise<string> {
   requirePermission(ctx, 'product.add')
@@ -94,7 +86,10 @@ export async function receiveStock(ctx: Ctx, productId: string, pieces: number):
   })
 }
 
-/** Sets stock to the counted number by recording the difference. Does nothing when it already matches. */
+/**
+ * Records the number counted. It is recorded even when it matches what this device shows,
+ * because another device may hold sales that have not been sent yet.
+ */
 export async function adjustStock(
   ctx: Ctx,
   productId: string,
@@ -103,12 +98,9 @@ export async function adjustStock(
 ): Promise<void> {
   requirePermission(ctx, 'stock.adjust')
   if (!Number.isInteger(countedPieces) || countedPieces < 0) throw new RangeError('Invalid count')
-  const current = (await ctx.db.stock.get(productId))?.pieces ?? 0
-  const deltaPieces = countedPieces - current
-  if (deltaPieces === 0) return
   await recordEvent(ctx.db, {
-    type: 'stock.adjusted',
-    payload: { productId, deltaPieces, reason },
+    type: 'stock.counted',
+    payload: { productId, countedPieces, reason },
     userId: ctx.user.id,
   })
 }
@@ -224,7 +216,25 @@ export async function checkout(
   })
 }
 
-export async function voidSale(ctx: Ctx, saleId: string, reason: string): Promise<void> {
+/** True when a product in the sale had its stock counted after the sale was made. */
+export async function countedSinceSale(db: StoreDb, sale: SaleRow): Promise<boolean> {
+  const sold = new Set(sale.lines.map((l) => l.productId))
+  const events = await db.events.toArray()
+  return events.some((e) => {
+    const isCount = e.type === 'stock.counted' || e.type === 'stock.adjusted'
+    if (!isCount || e.occurredAt <= sale.recordedAt) return false
+    const p = e.payload as { productId: string; reason: string }
+    return p.reason === 'count' && sold.has(p.productId)
+  })
+}
+
+/** Voids a sale. The items go back into stock only when `returned` is true. */
+export async function voidSale(
+  ctx: Ctx,
+  saleId: string,
+  reason: string,
+  returned: boolean,
+): Promise<void> {
   requirePermission(ctx, 'sale.void')
   const trimmed = reason.trim()
   if (!trimmed) throw new Error('A reason is required')
@@ -233,7 +243,7 @@ export async function voidSale(ctx: Ctx, saleId: string, reason: string): Promis
   if (sale.voidedAt) return
   await recordEvent(ctx.db, {
     type: 'sale.voided',
-    payload: { saleId, reason: trimmed },
+    payload: { saleId, reason: trimmed, returned },
     userId: ctx.user.id,
   })
 }

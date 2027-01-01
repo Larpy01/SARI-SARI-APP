@@ -41,7 +41,7 @@ async function call(method: string, path: string, body?: unknown, token?: string
 
 const phone = { deviceId: 'dev-phone', deviceName: 'iPhone' }
 const ipad = { deviceId: 'dev-ipad', deviceName: 'iPad' }
-const maria = { username: 'maria', displayName: 'Maria Santos', password: 'maria-pass-1' }
+const maria = { username: 'maria', displayName: 'Maria Santos', password: 'Maria-pass-1' }
 
 async function setupOwner() {
   const res = await call('POST', '/api/auth/setup', {
@@ -56,12 +56,12 @@ async function makeCashier(ownerToken: string) {
   const res = await call(
     'POST',
     '/api/users',
-    { username: 'ana', displayName: 'Ana Reyes', password: 'ana-pass-123' },
+    { username: 'ana', displayName: 'Ana Reyes', password: 'Ana-pass-123' },
     ownerToken,
   )
   const login = await call('POST', '/api/auth/login', {
     username: 'ana',
-    password: 'ana-pass-123',
+    password: 'Ana-pass-123',
     ...ipad,
   })
   return { id: res.body.user.id as string, token: login.body.token as string }
@@ -142,7 +142,7 @@ describe('sign-in and permissions', () => {
     }
     const locked = await call('POST', '/api/auth/login', {
       username: 'maria',
-      password: 'maria-pass-1',
+      password: 'Maria-pass-1',
       ...ipad,
     })
     expect(locked).toMatchObject({ status: 429, body: { error: { code: 'locked' } } })
@@ -192,14 +192,14 @@ describe('users', () => {
     const reset = await call(
       'POST',
       `/api/users/${cashier.id}/password`,
-      { newPassword: 'brand-new-pass' },
+      { newPassword: 'Brand-new-pass-1' },
       ownerToken,
     )
     expect(reset.status).toBe(200)
     expect((await call('GET', '/api/me', undefined, cashier.token)).status).toBe(401)
     const login = await call('POST', '/api/auth/login', {
       username: 'ana',
-      password: 'brand-new-pass',
+      password: 'Brand-new-pass-1',
       ...ipad,
     })
     expect(login.status).toBe(200)
@@ -210,21 +210,21 @@ describe('users', () => {
     const wrong = await call(
       'POST',
       '/api/me/password',
-      { currentPassword: 'nope-nope-1', newPassword: 'another-pass-1' },
+      { currentPassword: 'nope-nope-1', newPassword: 'Another-pass-1' },
       token,
     )
     expect(wrong.status).toBe(401)
     const ok = await call(
       'POST',
       '/api/me/password',
-      { currentPassword: 'maria-pass-1', newPassword: 'another-pass-1' },
+      { currentPassword: 'Maria-pass-1', newPassword: 'Another-pass-1' },
       token,
     )
     expect(ok.status).toBe(200)
     expect((await call('GET', '/api/me', undefined, token)).status).toBe(200)
     const old = await call('POST', '/api/auth/login', {
       username: 'maria',
-      password: 'maria-pass-1',
+      password: 'Maria-pass-1',
       ...ipad,
     })
     expect(old.status).toBe(401)
@@ -235,7 +235,7 @@ describe('users', () => {
     const res = await call(
       'POST',
       '/api/users',
-      { username: 'MARIA', displayName: 'x', password: 'long-enough-1' },
+      { username: 'MARIA', displayName: 'x', password: 'Long-enough-1' },
       token,
     )
     expect(res.status).toBe(409)
@@ -263,8 +263,8 @@ describe('bad requests', () => {
     await call('GET', '/api/me', undefined, ownerToken)
     const all = bodies.join('\n')
     expect(all).not.toMatch(/password_hash|passwordHash/i)
-    expect(all).not.toContain('maria-pass-1')
-    expect(all).not.toContain('ana-pass-123')
+    expect(all).not.toContain('Maria-pass-1')
+    expect(all).not.toContain('Ana-pass-123')
     expect(all).not.toContain('the-setup-code')
   })
 

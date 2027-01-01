@@ -37,7 +37,7 @@ export async function recoverAccount(
   username: string,
   newPassword: string,
 ): Promise<{ username: string; displayName: string; role: Role }> {
-  validatePassword(newPassword)
+  validatePassword(newPassword, username)
   const found = await db.query(
     `select id, username::text as username, display_name, role from users where username = $1`,
     [username],

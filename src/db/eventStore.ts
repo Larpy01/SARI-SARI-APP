@@ -37,6 +37,12 @@ export async function appendEvent(db: StoreDb, input: AppendInput): Promise<Stor
     const seqRow = await db.meta.get('nextDeviceSeq')
     const deviceSeq = (seqRow?.value as number | undefined) ?? 1
     await db.meta.put({ key: 'nextDeviceSeq', value: deviceSeq + 1 })
+    // Two events made within the same millisecond still get different, ordered times,
+    // so a sale right after a count is not mistaken for part of it.
+    const lastAt = (await db.meta.get('lastEventAt'))?.value as number | undefined
+    const now = Date.now()
+    const at = lastAt !== undefined && now <= lastAt && lastAt - now < 1000 ? lastAt + 1 : now
+    await db.meta.put({ key: 'lastEventAt', value: at })
     const event: StoreEvent = {
       id: input.id ?? newId(),
       deviceId,
@@ -44,7 +50,7 @@ export async function appendEvent(db: StoreDb, input: AppendInput): Promise<Stor
       deviceSeq,
       type: input.type,
       payload,
-      occurredAt: new Date().toISOString(),
+      occurredAt: new Date(at).toISOString(),
       syncState: 'pending',
     }
     await db.events.add(event)

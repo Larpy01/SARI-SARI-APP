@@ -38,7 +38,7 @@ Type check for the server code: `npm run typecheck:server`. It prints nothing af
 3. `npm run dev:api`. Wait for "Ready on http://localhost:8787".
 4. In your browser open:
    - http://localhost:8787/api/health : shows `{"ok":true}`
-   - http://localhost:8787/ : shows the Sari-Sari Store app
+   - http://localhost:8787/ : shows the Kasari Store app
    - http://localhost:8787/nothing-here : shows `Not found`
 5. Stop it with Ctrl+C.
 

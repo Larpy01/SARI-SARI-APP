@@ -5,6 +5,8 @@ export type Permission =
   | 'sale.void'
   | 'product.add'
   | 'product.price'
+  | 'cost.view'
+  | 'sales.history'
   | 'stock.receive'
   | 'stock.adjust'
   | 'settings.manage'
@@ -14,6 +16,8 @@ export const ALL_PERMISSIONS: Permission[] = [
   'sale.void',
   'product.add',
   'product.price',
+  'cost.view',
+  'sales.history',
   'stock.receive',
   'stock.adjust',
   'settings.manage',

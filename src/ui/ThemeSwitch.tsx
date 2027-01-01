@@ -2,7 +2,7 @@ import { t } from '../i18n/t'
 import NavIcon from './NavIcon'
 import { setTheme, useTheme } from './theme'
 
-export default function ThemeSwitch({ className }: { className: string }) {
+export default function ThemeSwitch({ className = '' }: { className?: string }) {
   const dark = useTheme() === 'dark'
   return (
     <button

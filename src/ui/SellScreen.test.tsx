@@ -1,7 +1,9 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { vi } from 'vitest'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
   adjustStock,
+  checkout,
   receiveStock,
   saveProduct,
   setAllowSellAtZero,
@@ -10,7 +12,9 @@ import {
 } from '../commands'
 import { openStoreDb, type StoreDb } from '../db/schema'
 import { newId } from '../domain/ids'
+import { today } from '../domain/time'
 import { t } from '../i18n/t'
+import { addDays } from '../reports/summary'
 import SalesList from './SalesList'
 import SellScreen from './SellScreen'
 
@@ -282,8 +286,45 @@ describe('SalesList', () => {
     expect((await db.sales.toArray())[0].voidedAt).toBeNull()
     await user.type(screen.getByLabelText(t('sales.voidReason')), 'wrong item')
     await user.click(screen.getByRole('button', { name: t('sales.voidConfirm') }))
+    await user.click(await screen.findByRole('button', { name: t('sales.returnedYes') }))
     expect(await screen.findByText(t('sales.voided'))).toBeInTheDocument()
     expect((await db.stock.get('p1'))?.pieces).toBe(10)
+  })
+
+  async function askReturned() {
+    const user = userEvent.setup()
+    render(<SalesList ctx={owner} />)
+    await user.click(await screen.findByRole('button', { name: t('sales.void') }))
+    await user.type(screen.getByLabelText(t('sales.voidReason')), 'wrong item')
+    await user.click(screen.getByRole('button', { name: t('sales.voidConfirm') }))
+    const dialog = await screen.findByRole('dialog', { name: t('sales.returnedTitle') })
+    return { user, dialog }
+  }
+
+  it('voids without adding stock when the items were not returned', async () => {
+    await oneSale()
+    const { user } = await askReturned()
+    await user.click(screen.getByRole('button', { name: t('sales.returnedNo') }))
+    expect(await screen.findByText(t('sales.voided'))).toBeInTheDocument()
+    expect((await db.stock.get('p1'))?.pieces).toBe(9)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('records nothing when the question is cancelled', async () => {
+    await oneSale()
+    const { user, dialog } = await askReturned()
+    expect(dialog).not.toHaveTextContent(t('sales.returnedCounted'))
+    await user.click(within(dialog).getByRole('button', { name: t('pay.cancel') }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect((await db.sales.toArray())[0].voidedAt).toBeNull()
+  })
+
+  it('warns when a sold product was counted after the sale', async () => {
+    await oneSale()
+    await new Promise((r) => setTimeout(r, 5))
+    await adjustStock(owner, 'p1', 10, 'count')
+    const { dialog } = await askReturned()
+    await waitFor(() => expect(dialog).toHaveTextContent(t('sales.returnedCounted')))
   })
 
   it('shows the day total and opens the details of a sale', async () => {
@@ -304,5 +345,60 @@ describe('SalesList', () => {
     expect(toggle).toBeChecked()
     await user.click(toggle)
     expect(await db.settings.get('allowSellAtZero')).toMatchObject({ value: false })
+  })
+})
+
+describe('SalesList by day', () => {
+  const yesterday = () => addDays(today(), -1)
+
+  async function saleYesterday() {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(`${yesterday()}T12:00:00+08:00`))
+    await checkout(cashier, {
+      requestId: newId(),
+      lines: [{ productId: 'p1', optionId: 'o1', qty: 2 }],
+      payment: { method: 'cash', tenderedCentavos: 20000 },
+    })
+    vi.useRealTimers()
+  }
+
+  it("shows yesterday's sales and total", async () => {
+    await saleYesterday()
+    const user = userEvent.setup()
+    render(<SalesList ctx={owner} />)
+    expect(await screen.findByText(t('sales.none'))).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: t('sales.yesterday') }))
+    expect(await screen.findByRole('button', { name: /-0001/ })).toBeInTheDocument()
+    expect(screen.getByTestId('sales-total')).toHaveTextContent('₱150.00')
+    expect(screen.getByRole('button', { name: t('sales.yesterday') })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await user.click(screen.getByRole('button', { name: t('report.today') }))
+    expect(await screen.findByText(t('sales.none'))).toBeInTheDocument()
+  })
+
+  it('opens any past day from the date field and can void there', async () => {
+    await saleYesterday()
+    const user = userEvent.setup()
+    render(<SalesList ctx={owner} />)
+    const field = screen.getByLabelText(t('sales.pickDay'))
+    expect(field).toHaveAttribute('max', today())
+    fireEvent.change(field, { target: { value: yesterday() } })
+    await user.click(await screen.findByRole('button', { name: t('sales.void') }))
+    await user.type(screen.getByLabelText(t('sales.voidReason')), 'wrong item')
+    await user.click(screen.getByRole('button', { name: t('sales.voidConfirm') }))
+    await user.click(await screen.findByRole('button', { name: t('sales.returnedYes') }))
+    expect(await screen.findByText(t('sales.voided'))).toBeInTheDocument()
+    expect(screen.getByTestId('sales-total')).toHaveTextContent('₱0.00')
+  })
+
+  it('goes back to today when the date field is cleared or in the future', async () => {
+    render(<SalesList ctx={owner} />)
+    const field = screen.getByLabelText(t('sales.pickDay'))
+    fireEvent.change(field, { target: { value: '' } })
+    expect(field).toHaveValue(today())
+    fireEvent.change(field, { target: { value: addDays(today(), 3) } })
+    expect(field).toHaveValue(today())
   })
 })

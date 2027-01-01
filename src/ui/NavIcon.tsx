@@ -14,6 +14,9 @@ const paths = {
   moon: 'M20 14.5A8 8 0 119.5 4a6.5 6.5 0 0010.5 10.5z',
   store: 'M4 10v10h16V10M3 10l2-6h14l2 6a3 3 0 01-6 0 3 3 0 01-6 0 3 3 0 01-6 0zM10 20v-5h4v5',
   signOut: 'M10 4H5v16h5M15 8l4 4-4 4M19 12H9',
+  eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z',
+  eyeOff:
+    'M4 4l16 16M9.9 5.2A10 10 0 0112 5c6.5 0 10 7 10 7a17 17 0 01-3 3.9M14 14.2A3 3 0 019.8 10M6.3 6.4C3.5 8.3 2 12 2 12s3.5 7 10 7a10 10 0 004.2-.9',
 }
 
 export default function NavIcon({ name }: { name: keyof typeof paths }) {

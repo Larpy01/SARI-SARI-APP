@@ -1,0 +1,49 @@
+/* Loading placeholders. Linked from index.html so they show before the app's code arrives. */
+.skeleton {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+  /* A quick load shows nothing at all, so there is no flash. */
+  opacity: 0;
+  animation: skeleton-in 0s 0.2s forwards;
+}
+
+.skeleton.boot {
+  padding: 1rem;
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.skeleton.tiles {
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+}
+
+.skeleton > span {
+  height: 56px;
+  border-radius: 10px;
+  /* See-through grey works on the light and the dark background. */
+  background: rgb(128 128 128 / 0.2);
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+.skeleton.tiles > span {
+  height: 150px;
+}
+
+@keyframes skeleton-in {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton > span {
+    animation: none;
+  }
+}

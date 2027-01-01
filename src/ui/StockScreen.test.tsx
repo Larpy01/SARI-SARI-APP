@@ -79,7 +79,7 @@ describe('StockScreen', () => {
     expect(screen.queryByLabelText(t('stock.countedPieces'))).not.toBeInTheDocument()
   })
 
-  it('lets the owner count 12 against 17 and records -5', async () => {
+  it('lets the owner count 12 against 17 and records the count', async () => {
     await saveProduct(owner, marlboro)
     await receiveStock(owner, 'p1', 20)
     await adjustStock(owner, 'p1', 17, 'count')
@@ -90,8 +90,8 @@ describe('StockScreen', () => {
     await user.click(screen.getByRole('button', { name: t('stock.countButton') }))
     expect(await screen.findByText(t('stock.available', { n: 12 }))).toBeInTheDocument()
     const events = await db.events.toArray()
-    const last = events.filter((e) => e.type === 'stock.adjusted').at(-1)
-    expect(last?.payload).toMatchObject({ productId: 'p1', deltaPieces: -5 })
+    const last = events.filter((e) => e.type === 'stock.counted').at(-1)
+    expect(last?.payload).toMatchObject({ productId: 'p1', countedPieces: 12 })
   })
 })
 

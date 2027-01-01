@@ -11,6 +11,8 @@ import {
   type Ctx,
 } from './index'
 import { InsufficientStockError, PermissionError } from './errors'
+import { rebuildProjections } from '../db/projections'
+import { recordEvent } from '../db/record'
 import { openStoreDb, type StoreDb } from '../db/schema'
 
 let db: StoreDb
@@ -142,8 +144,8 @@ describe('permissions', () => {
       lines: [line(1)],
       payment: cash(7500),
     })
-    await expect(voidSale(cashier, saleId, 'oops')).rejects.toBeInstanceOf(PermissionError)
-    await voidSale(owner, saleId, 'oops')
+    await expect(voidSale(cashier, saleId, 'oops', true)).rejects.toBeInstanceOf(PermissionError)
+    await voidSale(owner, saleId, 'oops', true)
     expect((await db.sales.get(saleId))?.voidedAt).not.toBeNull()
     expect((await db.stock.get('p1'))?.pieces).toBe(10)
   })
@@ -154,7 +156,7 @@ describe('permissions', () => {
       lines: [line(1)],
       payment: cash(7500),
     })
-    await expect(voidSale(owner, saleId, '   ')).rejects.toThrow()
+    await expect(voidSale(owner, saleId, '   ', true)).rejects.toThrow()
   })
 
   it('lets a cashier add a product and rename one, but not change a price', async () => {
@@ -179,13 +181,48 @@ describe('adjustStock', () => {
     expect((await db.stock.get('p1'))?.pieces).toBe(7)
   })
 
-  it('records nothing when the count matches', async () => {
+  it('records a count even when it matches, for other devices', async () => {
     const before = await db.events.count()
     await adjustStock(owner, 'p1', 10, 'count')
-    expect(await db.events.count()).toBe(before)
+    expect(await db.events.count()).toBe(before + 1)
   })
 
   it('is owner only', async () => {
     await expect(adjustStock(cashier, 'p1', 7, 'count')).rejects.toBeInstanceOf(PermissionError)
+  })
+})
+
+describe('voiding and returned items', () => {
+  const sell = async () =>
+    (await checkout(cashier, { requestId: newId(), lines: [line(3)], payment: cash(30000) })).saleId
+  const pieces = async () => (await db.stock.get('p1'))?.pieces
+
+  it('adds the items back when they were returned', async () => {
+    const saleId = await sell()
+    await voidSale(owner, saleId, 'returned', true)
+    expect(await pieces()).toBe(10)
+    expect((await db.sales.get(saleId))?.voidReturned).toBe(true)
+  })
+
+  it('leaves stock alone when they were not returned', async () => {
+    const saleId = await sell()
+    await voidSale(owner, saleId, 'spoiled', false)
+    expect(await pieces()).toBe(7)
+    const sale = await db.sales.get(saleId)
+    expect(sale?.voidedAt).not.toBeNull()
+    expect(sale?.voidReturned).toBe(false)
+    await rebuildProjections(db)
+    expect(await pieces()).toBe(7)
+  })
+
+  it('treats an older void with no answer as returned', async () => {
+    const saleId = await sell()
+    await recordEvent(db, {
+      type: 'sale.voided',
+      payload: { saleId, reason: 'old' },
+      userId: 'owner1',
+    })
+    expect(await pieces()).toBe(10)
+    expect((await db.sales.get(saleId))?.voidReturned).toBe(true)
   })
 })

@@ -25,14 +25,14 @@ describe('opening the app', () => {
   it('shows the title and the main navigation when signed in', async () => {
     await saveSession(db, ownerSession)
     render(<App open={open} api={makeFakeApi()} />)
-    expect(screen.getByRole('heading', { name: 'Sari-Sari Store' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Kasari Store' })).toBeInTheDocument()
     expect(await screen.findByRole('navigation', { name: t('nav.label') })).toBeInTheDocument()
   })
 
   it('shows_error_when_db_cannot_open (review focus 4)', async () => {
     render(<App open={cannotOpen} api={makeFakeApi()} />)
     expect(await screen.findByText(t('storage.cannotOpen'))).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Sari-Sari Store' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Kasari Store' })).toBeInTheDocument()
   })
 })
 
@@ -42,7 +42,7 @@ describe('signing in', () => {
 
   async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>) {
     await user.type(await screen.findByLabelText(t('signin.username')), 'maria')
-    await user.type(screen.getByLabelText(t('signin.password')), 'maria-pass-1')
+    await user.type(screen.getByLabelText(t('signin.password')), 'Maria-pass-1')
     await user.click(screen.getByRole('button', { name: t('signin.button') }))
   }
 
@@ -99,7 +99,7 @@ describe('signing in', () => {
     const user = userEvent.setup()
     render(<App open={open} api={signInApi(login)} />)
     await user.type(await screen.findByLabelText(t('signin.username')), 'maria')
-    await user.type(screen.getByLabelText(t('signin.password')), 'maria-pass-1')
+    await user.type(screen.getByLabelText(t('signin.password')), 'Maria-pass-1')
     await user.dblClick(screen.getByRole('button', { name: t('signin.button') }))
     finish(ownerSession)
     await screen.findByLabelText(t('sell.search'))
@@ -123,11 +123,11 @@ describe('first owner setup', () => {
   const setupApi = (setup: ApiClient['setup']) =>
     makeFakeApi({ status: async () => ({ needsSetup: true }), setup })
 
-  async function fill(user: ReturnType<typeof userEvent.setup>, confirm = 'maria-pass-1') {
+  async function fill(user: ReturnType<typeof userEvent.setup>, confirm = 'Maria-pass-1') {
     await user.type(await screen.findByLabelText(t('setup.code')), 'the-code')
     await user.type(screen.getByLabelText(t('setup.name')), 'Maria Santos')
     await user.type(screen.getByLabelText(t('setup.username')), 'maria')
-    await user.type(screen.getByLabelText(t('setup.password')), 'maria-pass-1')
+    await user.type(screen.getByLabelText(t('setup.password')), 'Maria-pass-1')
     await user.type(screen.getByLabelText(t('setup.confirm')), confirm)
     await user.click(screen.getByRole('button', { name: t('setup.button') }))
   }

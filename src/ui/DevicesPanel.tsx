@@ -3,6 +3,7 @@ import type { ApiClient } from '../api/client'
 import type { DeviceSummary } from '../api/types'
 import { t } from '../i18n/t'
 import { apiMessage } from './apiMessage'
+import Skeleton from './Skeleton'
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })
@@ -59,6 +60,7 @@ export default function DevicesPanel({
           {error}
         </p>
       )}
+      {!devices && !error && <Skeleton />}
       <ul className="list">
         {devices?.map((device) => (
           <li key={device.id}>

@@ -20,6 +20,10 @@ export function makeFakeApi(overrides: Partial<ApiClient> = {}): ApiClient {
     listDevices: offline,
     revokeDevice: offline,
     restoreDevice: offline,
+    pushEvents: offline,
+    pullEvents: offline,
+    putPhoto: offline,
+    getPhoto: offline,
     ...overrides,
   }
 }

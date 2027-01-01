@@ -77,3 +77,29 @@ describe('parsePayload', () => {
     expect(() => parsePayload('sale.voided', { saleId: 's1', reason: 'wrong item' })).not.toThrow()
   })
 })
+
+describe('limits the server depends on', () => {
+  const option = { id: 'a', label: 'Piece', pieces: 1, priceCentavos: 100 }
+  const product = {
+    productId: 'p',
+    name: 'Coke',
+    barcodes: [],
+    sellOptions: [option],
+    costCentavos: null,
+    reorderLevel: 0,
+    ageRestricted: false,
+    active: true,
+    photoId: null,
+  }
+
+  it('refuses two sell options with one id', () => {
+    const twice = { ...product, sellOptions: [option, option] }
+    expect(() => parsePayload('product.saved', twice)).toThrow()
+  })
+
+  it('refuses an id too long for a database index', () => {
+    const long = 'x'.repeat(101)
+    expect(() => parsePayload('stock.received', { productId: long, pieces: 1 })).toThrow()
+    expect(() => parsePayload('sale.voided', { saleId: long, reason: 'x' })).toThrow()
+  })
+})

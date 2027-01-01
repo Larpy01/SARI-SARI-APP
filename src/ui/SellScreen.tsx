@@ -17,6 +17,7 @@ import Modal from './Modal'
 import SaleSummary from './SaleSummary'
 import { useCart, type CartItem, type CartState } from './useCart'
 import { useProductPhoto } from './useProductPhoto'
+import Skeleton from './Skeleton'
 
 type Wallet = 'gcash' | 'maya' | 'other'
 
@@ -73,10 +74,9 @@ export default function SellScreen({
   useEffect(() => {
     if (!cartColumn || typeof IntersectionObserver === 'undefined') return
     // The bottom 140px is covered by the tabs and the button, so it does not count as seen.
-    const observer = new IntersectionObserver(
-      ([entry]) => setCartInView(entry.isIntersecting),
-      { rootMargin: '0px 0px -140px 0px' },
-    )
+    const observer = new IntersectionObserver(([entry]) => setCartInView(entry.isIntersecting), {
+      rootMargin: '0px 0px -140px 0px',
+    })
     observer.observe(cartColumn)
     return () => observer.disconnect()
   }, [cartColumn])
@@ -104,8 +104,13 @@ export default function SellScreen({
     else dialog.setAttribute('open', '')
   }, [askAge])
 
-
-  if (!products) return null
+  if (!products) {
+    return (
+      <section className="screen">
+        <Skeleton shape="tiles" />
+      </section>
+    )
+  }
   const byId = new Map(products.map((p) => [p.productId, p]))
   const lookup = (item: CartItem) => {
     const product = byId.get(item.productId)
@@ -201,8 +206,7 @@ export default function SellScreen({
   }
 
   const tenderedNow = tendered.trim() === '' ? null : pesosToCentavos(tendered)
-  const difference =
-    tenderedNow === null || cart.length === 0 ? null : tenderedNow - totalCentavos
+  const difference = tenderedNow === null || cart.length === 0 ? null : tenderedNow - totalCentavos
   const itemCount = cart.reduce((sum, item) => sum + item.qty, 0)
 
   function onPay() {
@@ -354,11 +358,7 @@ export default function SellScreen({
             </label>
             <div className="quick-cash" role="group" aria-label={t('pay.addCash')}>
               {quickTender.map((amt) => (
-                <button
-                  key={amt}
-                  type="button"
-                  onClick={() => addCash(amt)}
-                >
+                <button key={amt} type="button" onClick={() => addCash(amt)}>
                   ₱{amt}
                 </button>
               ))}

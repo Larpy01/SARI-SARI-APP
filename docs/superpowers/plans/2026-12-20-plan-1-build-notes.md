@@ -2,7 +2,7 @@
 
 Decisions made while building Plan 1 (each says what changed from the plan and what it costs if wrong).
 
-- Spec: Claude Doc "Sari-Sari Store App: Design" (https://claude.ai/artifact/BNS2JAeWwsQGvpVi4pmsUW), not on disk; plan Global Constraints carry its values. Rulings made without the spec file are provisional.
+- Spec: Claude Doc "Kasari Store App: Design" (https://claude.ai/artifact/BNS2JAeWwsQGvpVi4pmsUW), not on disk; plan Global Constraints carry its values. Rulings made without the spec file are provisional.
 - Task 1: Ruling: scaffold in the existing repo root, not a new `sarisari` subfolder (`npm create vite@latest .`), and skip `git init` — the repo already exists on branch plan-1-local-store — repo layout in the plan assumes the project root is the repo root — costs nothing if wrong, only a path.
 - Task 1: Ruling: keep the Vite template's oxlint (.oxlintrc.json, `npm run lint`) instead of adding ESLint + eslint.config.js, and recommend the Oxc VS Code extension (oxc.oxc-vscode) instead of ESLint — the current template ships oxlint and a second linter would be redundant — if wrong the owner swaps one extension and one config file.
 - Task 1: Ruling: the plan's "VS Code check" (Vitest panel, Run Task, F5) cannot run in this sandbox; config files are validated as JSON and the same commands pass in the terminal — the owner runs the check on first opening the folder; if a file is wrong the cost is a small edit.

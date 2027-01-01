@@ -11,6 +11,8 @@ export default function SaleSummary({ sale }: { sale: SaleRow }) {
       {sale.voidedAt && (
         <p className="error">
           {t('sales.voided')}: {sale.voidReason}
+          <br />
+          {t(sale.voidReturned === false ? 'sales.stockNotAdded' : 'sales.stockAdded')}
         </p>
       )}
       <dl className="facts">

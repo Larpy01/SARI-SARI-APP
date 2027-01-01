@@ -1,4 +1,7 @@
+import type { WireEvent } from '../domain/eventRules'
 import type { Role } from '../domain/permissions'
+
+export type { WireEvent } from '../domain/eventRules'
 
 // The shapes the server sends. They match server/src/auth.ts, users.ts and devices.ts.
 
@@ -37,4 +40,33 @@ export interface DeviceSummary {
 export interface DeviceDetails {
   deviceId: string
   deviceName: string
+}
+
+// Sync: these match server/src/sync.ts.
+
+export interface PushResult {
+  id: string
+  status: 'accepted' | 'duplicate' | 'rejected'
+  serverSeq?: number
+  reason?:
+    | 'invalid'
+    | 'forbidden'
+    | 'forbidden_price'
+    | 'user_mismatch'
+    | 'device_mismatch'
+    | 'clock_ahead'
+}
+
+export interface PushResponse {
+  results: PushResult[]
+  clockSkewMs: number | null
+}
+
+export interface PulledEvent extends WireEvent {
+  serverSeq: number
+}
+
+export interface PullResponse {
+  events: PulledEvent[]
+  hasMore: boolean
 }

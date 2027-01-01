@@ -3,11 +3,15 @@ import type { ApiClient } from '../api/client'
 import type { UserSummary } from '../api/types'
 import { t } from '../i18n/t'
 import { apiMessage } from './apiMessage'
+import Skeleton from './Skeleton'
 
 interface Message {
   text: string
   ok: boolean
 }
+import { isStrongPassword } from '../domain/passwordRules'
+import PasswordRules from './PasswordRules'
+import PasswordInput from './PasswordInput'
 
 export default function UsersPanel({
   api,
@@ -66,7 +70,7 @@ export default function UsersPanel({
 
   function onAdd(event: React.FormEvent) {
     event.preventDefault()
-    if (password.length < 8) return setMessage(tooShort())
+    if (!isStrongPassword(password, username)) return setMessage(tooShort())
     void run(
       async () => {
         const created = await api.createCashier({
@@ -85,7 +89,7 @@ export default function UsersPanel({
 
   function onReset(user: UserSummary) {
     if (!resetting || resetting.userId !== user.id) return
-    if (resetting.password.length < 8) return setMessage(tooShort())
+    if (!isStrongPassword(resetting.password, user.username)) return setMessage(tooShort())
     void run(async () => {
       await api.resetPassword(user.id, resetting.password)
       setResetting(null)
@@ -100,7 +104,7 @@ export default function UsersPanel({
   return (
     <section className="panel">
       <h2>{t('users.title')}</h2>
-      {users === null && !loadError && <p>{t('users.loading')}</p>}
+      {users === null && !loadError && <Skeleton />}
       {loadError && (
         <p role="alert" className="error">
           {loadError}
@@ -130,15 +134,17 @@ export default function UsersPanel({
             )}
             {resetting?.userId === user.id && (
               <div className="form-grid full">
-                <label>
-                  {t('users.newPasswordFor', { username: user.username })}
-                  <input
-                    type="password"
-                    value={resetting.password}
-                    onChange={(e) => setResetting({ userId: user.id, password: e.target.value })}
-                    autoComplete="new-password"
-                  />
-                </label>
+                <PasswordInput
+                  label={t('users.newPasswordFor', { username: user.username })}
+                  value={resetting.password}
+                  onChange={(value) => setResetting({ userId: user.id, password: value })}
+                  autoComplete="new-password"
+                />
+                <PasswordRules
+                  id="reset-rules"
+                  password={resetting.password}
+                  username={user.username}
+                />
                 <div>
                   <button
                     type="button"
@@ -174,15 +180,13 @@ export default function UsersPanel({
             spellCheck={false}
           />
         </label>
-        <label>
-          {t('users.password')}
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="new-password"
-          />
-        </label>
+        <PasswordInput
+          label={t('users.password')}
+          value={password}
+          onChange={setPassword}
+          autoComplete="new-password"
+        />
+        <PasswordRules id="new-user-rules" password={password} username={username} />
         <button type="submit" className="primary" disabled={busy}>
           {t('users.addButton')}
         </button>

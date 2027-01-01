@@ -7,6 +7,7 @@ import { t } from '../i18n/t'
 import { CATEGORY_KEYS } from '../domain/categories'
 import ProductForm from './ProductForm'
 import { useProductPhoto } from './useProductPhoto'
+import Skeleton from './Skeleton'
 
 function ProductThumbnail({ ctx, product }: { ctx: Ctx; product: ProductRow }) {
   const url = useProductPhoto(ctx, product)
@@ -35,7 +36,7 @@ export default function ProductsScreen({ ctx }: { ctx: Ctx }) {
     )
   }
 
-  const filteredProducts = products?.filter(p => !filter || p.category === filter)
+  const filteredProducts = products?.filter((p) => !filter || p.category === filter)
 
   return (
     <section className="screen">
@@ -45,10 +46,14 @@ export default function ProductsScreen({ ctx }: { ctx: Ctx }) {
         </button>
         <select
           aria-label={t('category.filter')}
-          value={filter} onChange={(e) => setFilter(e.target.value)}>
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+        >
           <option value="">{t('category.all')}</option>
           {CATEGORY_KEYS.map((key) => (
-            <option key={key} value={key}>{t(`category.${key}`)}</option>
+            <option key={key} value={key}>
+              {t(`category.${key}`)}
+            </option>
           ))}
         </select>
       </div>
@@ -57,6 +62,7 @@ export default function ProductsScreen({ ctx }: { ctx: Ctx }) {
       {!!products?.length && filteredProducts?.length === 0 && (
         <p role="status">{t('product.noneInCategory')}</p>
       )}
+      {!products && <Skeleton />}
       <ul className="list">
         {filteredProducts?.map((p) => (
           <li key={p.productId}>

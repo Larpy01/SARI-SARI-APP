@@ -1,21 +1,30 @@
 import { z } from 'zod'
+import {
+  isEasyToGuess,
+  isStrongPassword,
+  PASSWORD_MIN,
+} from '../../src/domain/passwordRules'
 import { ApiError } from './errors'
 
-const PASSWORD_MIN = 8
-// bcrypt only reads the first 72 characters, so a longer password would be silently cut short.
-const PASSWORD_MAX = 72
+// bcrypt only reads the first 72 bytes, so a longer password would be silently cut short.
+const PASSWORD_MAX_BYTES = 72
 
-export function validatePassword(password: unknown): asserts password is string {
-  if (
-    typeof password !== 'string' ||
-    password.length < PASSWORD_MIN ||
-    password.length > PASSWORD_MAX
-  ) {
-    throw new ApiError(
-      400,
-      'invalid_request',
-      `Password must be ${PASSWORD_MIN} to ${PASSWORD_MAX} characters`,
-    )
+export function validatePassword(
+  password: unknown,
+  username?: string,
+): asserts password is string {
+  const refuse = (message: string) => new ApiError(400, 'invalid_request', message)
+  if (typeof password !== 'string' || password.length < PASSWORD_MIN) {
+    throw refuse(`Password must be at least ${PASSWORD_MIN} characters`)
+  }
+  if (new TextEncoder().encode(password).length > PASSWORD_MAX_BYTES) {
+    throw refuse(`Password is too long. Use at most ${PASSWORD_MAX_BYTES} plain characters`)
+  }
+  if (isEasyToGuess(password, username)) {
+    throw refuse('That password is too easy to guess. Choose another')
+  }
+  if (!isStrongPassword(password, username)) {
+    throw refuse('Password needs an uppercase letter, a number and a symbol')
   }
 }
 
@@ -61,6 +70,8 @@ export const createUserBody = z.object({
 })
 export const newPasswordBody = z.object({ newPassword: text(200) })
 export const activeBody = z.object({ active: z.boolean() })
+export const pushBody = z.object({ deviceTime: z.string().max(100), events: z.array(z.unknown()) })
+export const photoBody = z.object({ data: z.string() })
 
 export function parseBody<T>(schema: z.ZodType<T>, data: unknown): T {
   const result = schema.safeParse(data)

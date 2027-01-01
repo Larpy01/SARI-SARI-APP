@@ -43,4 +43,11 @@ describe('SettingsScreen', () => {
     expect(screen.queryByRole('heading', { name: t('users.title') })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: t('devices.title') })).not.toBeInTheDocument()
   })
+
+  it('lets a cashier open Sync, without the backup panel', async () => {
+    await renderFor(cashierSession)
+    await userEvent.click(screen.getByRole('button', { name: t('sync.title') }))
+    expect(await screen.findByRole('heading', { name: t('sync.title') })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: t('maint.fresh') })).not.toBeInTheDocument()
+  })
 })

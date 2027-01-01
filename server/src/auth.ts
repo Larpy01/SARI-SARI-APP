@@ -89,7 +89,7 @@ export async function setupFirstOwner(
 ): Promise<Session> {
   validateUsername(input.username)
   validateDisplayName(input.displayName)
-  validatePassword(input.password)
+  validatePassword(input.password, input.username)
   const [, created] = await db.batch([
     { text: `select pg_advisory_xact_lock(${SETUP_LOCK_KEY})` },
     {
@@ -104,39 +104,56 @@ export async function setupFirstOwner(
   return createSession(db, toUser(created[0]), device)
 }
 
+/**
+ * Checks a password and counts the try in one statement, so many guesses sent at once cannot
+ * all get in before the lock. Returns the user when the password is right, otherwise null.
+ */
+export async function tryPassword(
+  db: Db,
+  by: { username: string } | { id: string },
+  password: string,
+): Promise<Record<string, unknown> | null> {
+  const where = 'id' in by ? 'id = $1::uuid' : 'username = $1'
+  const who = 'id' in by ? by.id : by.username
+  // A lock that has ended starts a new count.
+  const tries = `case when locked_until is null then failed_logins + 1 else 1 end`
+  const [row] = await db.query(
+    `update users
+     set failed_logins = ${tries},
+         locked_until = case when ${tries} >= ${LOCK_AFTER_FAILURES}
+                             then now() + make_interval(mins => ${LOCK_MINUTES}) end
+     where ${where} and (locked_until is null or locked_until <= now())
+     returning id, username::text as username, display_name, role, active,
+               (password_hash = crypt($2, password_hash)) as password_ok`,
+    [who, password],
+  )
+  if (!row) {
+    const found = await db.query(`select 1 from users where ${where}`, [who])
+    if (found.length > 0) {
+      throw new ApiError(
+        429,
+        'locked',
+        `Too many wrong passwords. Try again in ${LOCK_MINUTES} minutes.`,
+      )
+    }
+    // Take as long as a real check, so timing does not show which usernames exist.
+    await db.query(`select crypt($1, gen_salt('bf', 10))`, [password])
+    return null
+  }
+  if (row.password_ok !== true || row.active !== true) return null
+  await db.query(`update users set failed_logins = 0, locked_until = null where id = $1::uuid`, [
+    String(row.id),
+  ])
+  return row
+}
+
 export async function login(
   db: Db,
   creds: { username: string; password: string },
   device: DeviceInfo,
 ): Promise<Session> {
-  const rows = await db.query(
-    `select id, username::text as username, display_name, role, active,
-            (locked_until is not null and locked_until > now()) as locked,
-            (password_hash = crypt($2, password_hash)) as password_ok
-     from users where username = $1`,
-    [creds.username, creds.password],
-  )
-  const row = rows[0]
+  const row = await tryPassword(db, { username: creds.username }, creds.password)
   if (!row) throw invalidCredentials()
-  if (row.locked) {
-    throw new ApiError(
-      429,
-      'locked',
-      `Too many wrong passwords. Try again in ${LOCK_MINUTES} minutes.`,
-    )
-  }
-  if (!row.active) throw invalidCredentials()
-  if (row.password_ok !== true) {
-    await db.query(
-      `update users
-       set failed_logins = failed_logins + 1,
-           locked_until = case when failed_logins + 1 >= ${LOCK_AFTER_FAILURES}
-                               then now() + make_interval(mins => ${LOCK_MINUTES}) else locked_until end
-       where id = $1::uuid`,
-      [String(row.id)],
-    )
-    throw invalidCredentials()
-  }
   const devices = await db.query(`select revoked from devices where id = $1`, [device.id])
   if (devices[0]?.revoked === true) {
     throw new ApiError(403, 'device_revoked', 'This device has been blocked by the owner')

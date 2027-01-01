@@ -14,6 +14,10 @@
   /* The hand-written price card of a store shelf: the one loud color in the app. */
   --tag: #ffd84d;
   --on-tag: #2b2100;
+  --warn-bg: #ffe08a;
+  --warn-text: #4a3b00;
+  --alert-bg: #c62828;
+  --on-strong: #ffffff;
   --radius: 10px;
 }
 
@@ -242,9 +246,9 @@ h2:focus:not(:focus-visible) {
 
 .badge.warn,
 .banner {
-  background: #ffe08a;
-  border-color: #ffe08a;
-  color: #4a3b00;
+  background: var(--warn-bg);
+  border-color: var(--warn-bg);
+  color: var(--warn-text);
 }
 
 /* Sell screen */
@@ -475,7 +479,7 @@ button.tile:active {
 .shell-nav button[aria-current='page'],
 .shell-nav .account-toggle.current {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-strong);
   font-weight: 700;
 }
 
@@ -499,8 +503,8 @@ button.tile:active {
   padding: 0 4px;
   box-sizing: border-box;
   border-radius: 999px;
-  background: #c62828;
-  color: #fff;
+  background: var(--alert-bg);
+  color: var(--on-strong);
   font-size: 0.7rem;
   font-weight: 700;
   line-height: 18px;
@@ -519,6 +523,16 @@ button.tile:active {
 
 .account {
   display: grid;
+}
+
+/* Phone: the groups dissolve into one row of tabs, with no headings. */
+.nav-scroll,
+.nav-group {
+  display: contents;
+}
+
+.nav-heading {
+  display: none;
 }
 
 .avatar {
@@ -601,7 +615,7 @@ button.tile:active {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--on-strong);
 }
 
 [aria-checked='true'] .switch {
@@ -658,7 +672,32 @@ button.tile:active {
     justify-content: flex-start;
     gap: 0.75rem;
     padding: 0 0.75rem;
-    font-size: 1rem;
+    min-height: 44px;
+    font-size: 0.875rem;
+  }
+
+  /* The page links scroll on short screens, so the account button stays in reach. */
+  .nav-scroll {
+    display: block;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .nav-group {
+    display: grid;
+    gap: 0.125rem;
+    padding-block: 0.375rem;
+    border-top: 1px solid var(--nav-line);
+  }
+
+  .shell-nav .nav-heading {
+    display: block;
+    margin: 0;
+    padding: 0.125rem 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--nav-muted);
   }
 
   .brand {
@@ -684,7 +723,7 @@ button.tile:active {
     place-items: center;
     border-radius: 50%;
     background: var(--accent);
-    color: #fff;
+    color: var(--on-strong);
   }
 
   .shell-nav .collapse-toggle {
@@ -743,8 +782,8 @@ button.tile:active {
     display: block;
     position: relative;
     margin-top: auto;
-    padding-block: 0.5rem;
-    border-block: 1px solid var(--nav-line);
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--nav-line);
   }
 
   .account button {
@@ -752,7 +791,7 @@ button.tile:active {
   }
 
   .shell-nav .account-toggle {
-    min-height: 56px;
+    min-height: 52px;
     color: var(--nav-text);
   }
 
@@ -790,10 +829,23 @@ button.tile:active {
 
   /* Collapsed: an icon rail. Labels stay readable by screen readers. */
   .collapsed .brand {
-    flex-direction: column;
+    justify-content: center;
+  }
+
+  .collapsed .logo {
+    display: none;
+  }
+
+  .collapsed .shell-nav .collapse-toggle {
+    width: 100%;
+  }
+
+  .collapsed .shell-nav .nav-heading {
+    display: none;
   }
 
   .collapsed .shell-nav > button,
+  .collapsed .nav-group button,
   .collapsed .shell-nav .account-toggle,
   .collapsed .shell-nav > .theme-switch {
     justify-content: center;
@@ -923,8 +975,8 @@ button.tile:active {
   font-weight: 700;
   padding: 0 0.5rem;
   border-radius: 999px;
-  background: #ffe08a;
-  color: #4a3b00;
+  background: var(--warn-bg);
+  color: var(--warn-text);
 }
 
 .tile.out {
@@ -1352,3 +1404,186 @@ dialog.confirm {
   box-sizing: border-box;
 }
 
+.segments input[type='date'] {
+  min-height: 44px;
+}
+
+/* Sync: status, records that need attention, and reset */
+.sync-badge button {
+  min-height: 44px;
+}
+
+.attention-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.attention-item small {
+  color: var(--muted);
+}
+
+button.danger-button:not(:disabled) {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* A tick box and its label on one line. */
+.form-grid label.check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+}
+
+/* Sign-in: one card, with the awning as its only decoration. */
+body:has(.auth) .app-header {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.auth {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  box-sizing: border-box;
+  background: var(--surface);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 420px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.awning {
+  height: 28px;
+  /* Twelve stripes that always fit the card exactly. */
+  background: repeating-linear-gradient(
+    90deg,
+    var(--primary) 0 calc(100% / 12),
+    var(--tag) 0 calc(100% / 6)
+  );
+  /* The scalloped edge of the cloth. */
+  mask:
+    linear-gradient(#000 0 0) top / 100% 16px no-repeat,
+    radial-gradient(50% 12px at 50% 0, #000 98%, transparent) bottom left / calc(100% / 12) 12px
+      repeat-x;
+}
+
+.auth-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem 1.5rem 1.5rem;
+}
+
+/* One straight column: the mark, the name, then the form. */
+.auth-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.auth-logo {
+  width: 96px;
+  height: 96px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--tag);
+  color: var(--on-tag);
+}
+
+.auth-logo .nav-icon {
+  width: 52px;
+  height: 52px;
+}
+
+.auth-name {
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+
+.auth-body h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 600;
+  text-align: center;
+  color: var(--muted);
+}
+
+.auth-body p {
+  margin: 0;
+}
+
+.auth-body button.primary {
+  min-height: 52px;
+}
+
+/* Password field with the eye button inside it */
+.password-field {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.password-box {
+  position: relative;
+}
+
+.password-box input {
+  width: 100%;
+  padding-right: 52px !important;
+}
+
+/* Edge draws its own eye; ours replaces it. */
+.password-box input::-ms-reveal {
+  display: none;
+}
+
+.password-box button.eye {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 48px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+
+/* New password rules */
+.rules {
+  list-style: none;
+  margin: -0.25rem 0 0;
+  padding: 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.rules li {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.rules li[data-ok='true'] {
+  color: var(--success);
+}
+
+.match {
+  margin: -0.25rem 0 0;
+  font-size: 0.875rem;
+}

@@ -12,6 +12,10 @@ function messageFor(error: unknown): string {
   }
   return t('setup.failed')
 }
+import { isStrongPassword } from '../domain/passwordRules'
+import AuthCard from './AuthCard'
+import PasswordRules, { MatchHint } from './PasswordRules'
+import PasswordInput from './PasswordInput'
 
 export default function SetupScreen({ session }: { session: SignedOutState }) {
   const [setupCode, setSetupCode] = useState('')
@@ -25,6 +29,7 @@ export default function SetupScreen({ session }: { session: SignedOutState }) {
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault()
     if (busy) return
+    if (!isStrongPassword(password, username)) return setError(t('account.tooShort'))
     if (password !== confirm) return setError(t('setup.mismatch'))
     setBusy(true)
     setError('')
@@ -42,8 +47,7 @@ export default function SetupScreen({ session }: { session: SignedOutState }) {
   }
 
   return (
-    <section className="screen">
-      <h2>{t('setup.title')}</h2>
+    <AuthCard title={t('setup.title')}>
       <p>{t('setup.intro')}</p>
       <form className="form-grid" onSubmit={(e) => void onSubmit(e)}>
         <label>
@@ -75,24 +79,21 @@ export default function SetupScreen({ session }: { session: SignedOutState }) {
             spellCheck={false}
           />
         </label>
-        <label>
-          {t('setup.password')}
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="new-password"
-          />
-        </label>
-        <label>
-          {t('setup.confirm')}
-          <input
-            type="password"
-            value={confirm}
-            onChange={(e) => setConfirm(e.target.value)}
-            autoComplete="new-password"
-          />
-        </label>
+        <PasswordInput
+          label={t('setup.password')}
+          value={password}
+          onChange={setPassword}
+          autoComplete="new-password"
+          describedBy="setup-rules"
+        />
+        <PasswordRules id="setup-rules" password={password} username={username} />
+        <PasswordInput
+          label={t('setup.confirm')}
+          value={confirm}
+          onChange={setConfirm}
+          autoComplete="new-password"
+        />
+        <MatchHint password={password} again={confirm} />
         {error && (
           <p role="alert" className="error">
             {error}
@@ -102,6 +103,6 @@ export default function SetupScreen({ session }: { session: SignedOutState }) {
           {t('setup.button')}
         </button>
       </form>
-    </section>
+    </AuthCard>
   )
 }

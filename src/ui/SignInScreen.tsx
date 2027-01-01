@@ -12,24 +12,46 @@ function messageFor(error: unknown): string {
   }
   return t('signin.failed')
 }
+import AuthCard from './AuthCard'
+import PasswordInput from './PasswordInput'
+
+const NAME_KEY = 'sarisari.username'
+
+// Only the name is kept. Staying signed in never depends on this, so a sale is never blocked offline.
+function rememberedName(): string {
+  try {
+    return localStorage.getItem(NAME_KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+function rememberName(name: string | null): void {
+  try {
+    if (name) localStorage.setItem(NAME_KEY, name)
+    else localStorage.removeItem(NAME_KEY)
+  } catch {
+    // The name just has to be typed next time.
+  }
+}
 
 export default function SignInScreen({ session }: { session: SignedOutState }) {
-  const [username, setUsername] = useState('')
+  const [username, setUsername] = useState(rememberedName)
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [remember, setRemember] = useState(true)
 
   if (session.offline) {
     return (
-      <section className="screen">
-        <h2>{t('signin.title')}</h2>
+      <AuthCard title={t('signin.title')}>
         <p role="alert" className="error">
           {t('signin.needsInternet')}
         </p>
         <button type="button" className="primary" onClick={session.retry}>
           {t('signin.retry')}
         </button>
-      </section>
+      </AuthCard>
     )
   }
 
@@ -40,6 +62,7 @@ export default function SignInScreen({ session }: { session: SignedOutState }) {
     setError('')
     try {
       await session.signIn(username.trim(), password)
+      rememberName(remember ? username.trim() : null)
     } catch (e) {
       setError(messageFor(e))
       setBusy(false)
@@ -47,8 +70,7 @@ export default function SignInScreen({ session }: { session: SignedOutState }) {
   }
 
   return (
-    <section className="screen">
-      <h2>{t('signin.title')}</h2>
+    <AuthCard title={t('signin.title')}>
       <form className="form-grid" onSubmit={(e) => void onSubmit(e)}>
         <label>
           {t('signin.username')}
@@ -61,14 +83,19 @@ export default function SignInScreen({ session }: { session: SignedOutState }) {
             spellCheck={false}
           />
         </label>
-        <label>
-          {t('signin.password')}
+        <PasswordInput
+          label={t('signin.password')}
+          value={password}
+          onChange={setPassword}
+          autoComplete="current-password"
+        />
+        <label className="check">
           <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="current-password"
+            type="checkbox"
+            checked={remember}
+            onChange={(e) => setRemember(e.target.checked)}
           />
+          {t('signin.remember')}
         </label>
         {error && (
           <p role="alert" className="error">
@@ -79,6 +106,6 @@ export default function SignInScreen({ session }: { session: SignedOutState }) {
           {t('signin.button')}
         </button>
       </form>
-    </section>
+    </AuthCard>
   )
 }

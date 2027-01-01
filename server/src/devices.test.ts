@@ -16,7 +16,7 @@ beforeEach(() => reset())
 
 const phone: DeviceInfo = { id: 'dev-phone', name: 'iPhone' }
 const ipad: DeviceInfo = { id: 'dev-ipad', name: 'iPad' }
-const creds = { username: 'maria', password: 'maria-pass-1' }
+const creds = { username: 'maria', password: 'Maria-pass-1' }
 
 beforeEach(async () => {
   await setupFirstOwner(db, { ...creds, displayName: 'Maria Santos' }, phone)

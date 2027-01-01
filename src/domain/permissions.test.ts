@@ -4,6 +4,8 @@ describe('can', () => {
   it('stops a cashier from owner-only actions', () => {
     const ownerOnly: Permission[] = [
       'product.price',
+      'cost.view',
+      'sales.history',
       'sale.void',
       'stock.adjust',
       'settings.manage',

@@ -16,13 +16,13 @@ beforeEach(() => reset())
 
 const phone: DeviceInfo = { id: 'dev-phone', name: 'iPhone' }
 const ipad: DeviceInfo = { id: 'dev-ipad', name: 'iPad' }
-const newCashier = { username: 'Ana', displayName: 'Ana Reyes', password: 'ana-pass-123' }
+const newCashier = { username: 'Ana', displayName: 'Ana Reyes', password: 'Ana-pass-123' }
 
 let owner: Session
 beforeEach(async () => {
   owner = await setupFirstOwner(
     db,
-    { username: 'maria', displayName: 'Maria Santos', password: 'maria-pass-1' },
+    { username: 'maria', displayName: 'Maria Santos', password: 'Maria-pass-1' },
     phone,
   )
 })
@@ -41,7 +41,7 @@ describe('createCashier and listUsers', () => {
   it('makes an active cashier who can sign in', async () => {
     const created = await createCashier(db, newCashier)
     expect(created).toMatchObject({ username: 'Ana', role: 'cashier', active: true })
-    const session = await login(db, { username: 'ana', password: 'ana-pass-123' }, ipad)
+    const session = await login(db, { username: 'ana', password: 'Ana-pass-123' }, ipad)
     expect(session.user.role).toBe('cashier')
   })
 
@@ -77,15 +77,15 @@ describe('createCashier and listUsers', () => {
 describe('resetPassword', () => {
   it('replaces the password, clears a lock and cuts old sessions (review focus 5)', async () => {
     await createCashier(db, newCashier)
-    const old = await login(db, { username: 'ana', password: 'ana-pass-123' }, ipad)
+    const old = await login(db, { username: 'ana', password: 'Ana-pass-123' }, ipad)
     const [ana] = (await listUsers(db)).filter((u) => u.username === 'Ana')
     await db.query(
       `update users set locked_until = now() + interval '10 minutes', failed_logins = 5`,
     )
-    await resetPassword(db, ana.id, 'brand-new-pass')
+    await resetPassword(db, ana.id, 'Brand-new-pass-1')
     expect(await authenticate(db, old.token)).toBeNull()
-    await apiError(login(db, { username: 'ana', password: 'ana-pass-123' }, ipad))
-    const fresh = await login(db, { username: 'ana', password: 'brand-new-pass' }, ipad)
+    await apiError(login(db, { username: 'ana', password: 'Ana-pass-123' }, ipad))
+    const fresh = await login(db, { username: 'ana', password: 'Brand-new-pass-1' }, ipad)
     expect(fresh.user.username).toBe('Ana')
   })
 
@@ -93,7 +93,7 @@ describe('resetPassword', () => {
     const [maria] = await listUsers(db)
     expect((await apiError(resetPassword(db, maria.id, 'short'))).status).toBe(400)
     const e = await apiError(
-      resetPassword(db, '00000000-0000-0000-0000-000000000000', 'long-enough-1'),
+      resetPassword(db, '00000000-0000-0000-0000-000000000000', 'Long-enough-1'),
     )
     expect(e.status).toBe(404)
   })
@@ -102,24 +102,24 @@ describe('resetPassword', () => {
 describe('changeOwnPassword', () => {
   it('needs the right current password and changes nothing otherwise', async () => {
     const e = await apiError(
-      changeOwnPassword(db, owner.user.id, 'wrong-current', 'another-pass-1', 'whatever'),
+      changeOwnPassword(db, owner.user.id, 'wrong-current', 'Another-pass-1', 'whatever'),
     )
     expect(e).toMatchObject({ status: 401, code: 'invalid_credentials' })
-    await login(db, { username: 'maria', password: 'maria-pass-1' }, phone)
+    await login(db, { username: 'maria', password: 'Maria-pass-1' }, phone)
   })
 
   it('keeps the calling session and ends the user’s other sessions', async () => {
-    const other = await login(db, { username: 'maria', password: 'maria-pass-1' }, ipad)
+    const other = await login(db, { username: 'maria', password: 'Maria-pass-1' }, ipad)
     const caller = await authenticate(db, owner.token)
-    await changeOwnPassword(db, owner.user.id, 'maria-pass-1', 'another-pass-1', caller!.tokenHash)
+    await changeOwnPassword(db, owner.user.id, 'Maria-pass-1', 'Another-pass-1', caller!.tokenHash)
     expect(await authenticate(db, owner.token)).not.toBeNull()
     expect(await authenticate(db, other.token)).toBeNull()
-    await apiError(login(db, { username: 'maria', password: 'maria-pass-1' }, ipad))
-    await login(db, { username: 'maria', password: 'another-pass-1' }, ipad)
+    await apiError(login(db, { username: 'maria', password: 'Maria-pass-1' }, ipad))
+    await login(db, { username: 'maria', password: 'Another-pass-1' }, ipad)
   })
 
   it('refuses a short new password', async () => {
-    const e = await apiError(changeOwnPassword(db, owner.user.id, 'maria-pass-1', 'short', 'x'))
+    const e = await apiError(changeOwnPassword(db, owner.user.id, 'Maria-pass-1', 'short', 'x'))
     expect(e.status).toBe(400)
   })
 })
@@ -127,12 +127,12 @@ describe('changeOwnPassword', () => {
 describe('setActive', () => {
   it('stops a deactivated cashier at once and lets her back when reactivated', async () => {
     const created = await createCashier(db, newCashier)
-    const session = await login(db, { username: 'ana', password: 'ana-pass-123' }, ipad)
+    const session = await login(db, { username: 'ana', password: 'Ana-pass-123' }, ipad)
     await setActive(db, owner.user.id, created.id, false)
     expect(await authenticate(db, session.token)).toBeNull()
-    await apiError(login(db, { username: 'ana', password: 'ana-pass-123' }, ipad))
+    await apiError(login(db, { username: 'ana', password: 'Ana-pass-123' }, ipad))
     await setActive(db, owner.user.id, created.id, true)
-    await login(db, { username: 'ana', password: 'ana-pass-123' }, ipad)
+    await login(db, { username: 'ana', password: 'Ana-pass-123' }, ipad)
   })
 
   it('never lets anyone deactivate themselves (review focus 3)', async () => {

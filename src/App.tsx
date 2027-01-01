@@ -8,6 +8,8 @@ import { useSession } from './session/context'
 import { SessionProvider } from './session/SessionProvider'
 import SetupScreen from './ui/SetupScreen'
 import Shell from './ui/Shell'
+import Skeleton from './ui/Skeleton'
+import SyncProvider from './sync/SyncProvider'
 import SignInScreen from './ui/SignInScreen'
 
 type OpenState = { db: StoreDb } | { error: string } | null
@@ -22,7 +24,13 @@ function Gate({ db }: { db: StoreDb }) {
     [db, userId, role],
   )
 
-  if (session.status === 'loading') return <p className="screen">{t('session.loading')}</p>
+  if (session.status === 'loading') {
+    return (
+      <div className="screen">
+        <Skeleton />
+      </div>
+    )
+  }
   if (session.status === 'signedOut') {
     return session.needsSetup ? (
       <SetupScreen session={session} />
@@ -40,7 +48,11 @@ function Gate({ db }: { db: StoreDb }) {
           </button>
         </p>
       )}
-      {ctx && <Shell ctx={ctx} />}
+      {ctx && (
+        <SyncProvider db={db}>
+          <Shell ctx={ctx} />
+        </SyncProvider>
+      )}
     </>
   )
 }
@@ -69,6 +81,11 @@ export default function App({ open, api: apiOverride }: { open?: () => StoreDb; 
       <header className="app-header">
         <h1>{t('app.title')}</h1>
       </header>
+      {!state && (
+        <div className="screen">
+          <Skeleton />
+        </div>
+      )}
       {state && 'error' in state && (
         <p role="alert" className="error screen">
           {state.error}

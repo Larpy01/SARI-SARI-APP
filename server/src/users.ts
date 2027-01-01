@@ -1,4 +1,5 @@
 import type { Role } from '../../src/domain/permissions'
+import { tryPassword } from './auth'
 import { iso, type Db } from './db'
 import { ApiError } from './errors'
 import { validateDisplayName, validatePassword, validateUsername } from './validation'
@@ -41,7 +42,7 @@ export async function createCashier(
 ): Promise<UserSummary> {
   validateUsername(input.username)
   validateDisplayName(input.displayName)
-  validatePassword(input.password)
+  validatePassword(input.password, input.username)
   const rows = await db.query(
     `insert into users (username, display_name, password_hash, role)
      values ($1::text, $2::text, crypt($3, gen_salt('bf', 10)), 'cashier')
@@ -77,11 +78,7 @@ export async function changeOwnPassword(
   keepTokenHash: string,
 ): Promise<void> {
   validatePassword(next)
-  const rows = await db.query(
-    `select (password_hash = crypt($2, password_hash)) as ok from users where id = $1::uuid`,
-    [userId, current],
-  )
-  if (rows[0]?.ok !== true) {
+  if (!(await tryPassword(db, { id: userId }, current))) {
     throw new ApiError(401, 'invalid_credentials', 'The current password is wrong')
   }
   await db.batch([
