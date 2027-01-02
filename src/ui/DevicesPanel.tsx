@@ -63,26 +63,24 @@ export default function DevicesPanel({
       {!devices && !error && <Skeleton />}
       <ul className="list">
         {devices?.map((device) => (
-          <li key={device.id}>
-            <span className="grow">
-              <span>{device.name}</span>
-              <br />
-              {device.lastSeen === null ? (
-                <small>{t('devices.never')}</small>
-              ) : (
-                <>
-                  {device.lastUser && (
-                    <small>
-                      {t('devices.lastUser', { name: device.lastUser })}
-                      <br />
-                    </small>
-                  )}
-                  <small>{t('devices.lastSeen', { when: when(device.lastSeen) })}</small>
-                </>
+          <li key={device.id} className="device-row">
+            <span className="device-name">
+              {device.name}
+              {device.id === thisDeviceId && (
+                <span className="badge">{t('devices.thisDevice')}</span>
               )}
+              {device.revoked && <span className="badge warn">{t('devices.blocked')}</span>}
             </span>
-            {device.id === thisDeviceId && <span className="badge">{t('devices.thisDevice')}</span>}
-            {device.revoked && <span className="badge warn">{t('devices.blocked')}</span>}
+            <small>
+              {device.lastSeen !== null && device.lastUser
+                ? t('devices.lastUser', { name: device.lastUser })
+                : ''}
+            </small>
+            <small>
+              {device.lastSeen === null
+                ? t('devices.never')
+                : t('devices.lastSeen', { when: when(device.lastSeen) })}
+            </small>
             {device.revoked ? (
               <button
                 type="button"

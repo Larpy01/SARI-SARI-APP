@@ -328,13 +328,15 @@ export const ceb: Record<LabelKey, string> = {
   'attention.reason.clock_ahead':
     'Sobra ang oras sa dihang nag-ihap ka. Ayoha ang oras, dayon ihapa pag-usab.',
   'restore.title': 'Ibalik gikan sa backup',
-  'restore.explain': 'Idugang ang mga rekord sa backup file nga wala niining device. Walay tangtangon. Ipadala ang mga rekord nga wala pa mapadala.',
+  'restore.explain':
+    'Idugang ang mga rekord sa backup file nga wala niining device. Walay tangtangon. Ipadala ang mga rekord nga wala pa mapadala.',
   'restore.file': 'Backup file',
   'restore.found': 'Bag-o niining device: {added}. Wala pa mapadala: {unsent}.',
   'restore.button': 'Ibalik kini nga mga rekord',
   'restore.done': 'Mga rekord nga nabalik: {n}',
   'restore.unreadable': 'Dili kini backup file, o guba kini. Walay giusab.',
-  'restore.test_data': 'Test data sa wala pa ang pag-sync ang sulod niini nga backup, busa dili kini mabalik.',
+  'restore.test_data':
+    'Test data sa wala pa ang pag-sync ang sulod niini nga backup, busa dili kini mabalik.',
   'restore.needs_fresh': 'Naa pay test data kining device. Pagsugod pag-usab una.',
   'restore.failed': 'Wala molampos. Walay giusab.',
   'maint.title': 'Backup ug pag-reset',
@@ -426,6 +428,8 @@ export const ceb: Record<LabelKey, string> = {
   'report.download': 'I-download ang PDF',
   'report.downloadFailed': 'Dili mahimo ang PDF. Sulayi pag-usab.',
   'report.badRange': 'Ang petsa nga Gikan kinahanglan dili molapas sa Hangtod',
+  'settings.appearance': 'Panagway',
+  'settings.close': 'Sirad-i ang settings',
   'settings.sections': 'Mga bahin sa settings',
   'theme.dark': 'Ngitngit nga tema',
   'nav.search': 'Pangitaa ang produkto',

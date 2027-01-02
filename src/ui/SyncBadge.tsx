@@ -22,14 +22,16 @@ export default function SyncBadge({ db, onOpen }: { db: StoreDb; onOpen?: () => 
   const attention = useLiveQuery(async () => (await needingAttention(db)).length, [db])
   return (
     <div className="sync-badge">
-      <span className={online ? 'badge' : 'badge warn'}>
-        {online ? t('sync.online') : t('sync.offline')}
-      </span>
-      <span>{t('sync.waiting', { n: waiting ?? 0 })}</span>
-      <span>{lastSynced(sync?.lastSyncAt)}</span>
-      {(sync?.outcome?.status === 'signed_out' || sync?.outcome?.status === 'needs_fresh') && (
-        <span className="badge warn">{t('sync.stopped')}</span>
-      )}
+      <div className="sync-info">
+        <span className={online ? 'badge' : 'badge warn'}>
+          {online ? t('sync.online') : t('sync.offline')}
+        </span>
+        <span>{t('sync.waiting', { n: waiting ?? 0 })}</span>
+        <span>{lastSynced(sync?.lastSyncAt)}</span>
+        {(sync?.outcome?.status === 'signed_out' || sync?.outcome?.status === 'needs_fresh') && (
+          <span className="badge warn">{t('sync.stopped')}</span>
+        )}
+      </div>
       {onOpen && (
         <button type="button" onClick={onOpen}>
           {attention ? (

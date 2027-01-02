@@ -34,6 +34,7 @@ describe('Shell', () => {
   it('switches between the four screens', async () => {
     const user = userEvent.setup()
     render(<Shell ctx={ctx} persist={async () => true} />)
+    await user.click(screen.getByRole('button', { name: t('nav.sell') }))
     expect(await screen.findByLabelText(t('sell.search'))).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: t('nav.products') }))
     expect(await screen.findByRole('button', { name: t('product.add') })).toBeInTheDocument()
@@ -57,6 +58,7 @@ describe('Shell', () => {
     })
     const user = userEvent.setup()
     render(<Shell ctx={ctx} persist={async () => true} />)
+    await user.click(screen.getByRole('button', { name: t('nav.sell') }))
     await user.click(await screen.findByRole('button', { name: 'Coke' }))
     await user.click(screen.getByRole('button', { name: t('nav.products') }))
     await user.click(screen.getByRole('button', { name: t('nav.sell') }))
@@ -94,6 +96,7 @@ describe('Shell', () => {
       </SessionProvider>,
     )
     await user.click(await screen.findByRole('button', { name: /Maria Santos/ }))
+    await user.click(screen.getByRole('button', { name: /^Language/ }))
     await user.click(screen.getByRole('button', { name: 'Bisaya' }))
     expect(screen.getByRole('button', { name: 'Baligya' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'English' }))
@@ -162,9 +165,11 @@ describe('Shell', () => {
     ] as const
     for (const [heading, pages] of expected) {
       const group = screen.getByRole('group', { name: t(heading) })
-      expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(
-        pages.map((page) => t(page)),
-      )
+      expect(
+        within(group)
+          .getAllByRole('button')
+          .map((b) => b.textContent),
+      ).toEqual(pages.map((page) => t(page)))
     }
   })
 
@@ -181,5 +186,72 @@ describe('Shell', () => {
     expect(screen.queryByRole('switch', { name: t('theme.dark') })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Maria Santos/ }))
     expect(screen.getAllByRole('switch', { name: t('theme.dark') })).toHaveLength(1)
+  })
+
+  const nav = () => screen.getByRole('navigation', { name: t('nav.label') })
+  const tab = (key: Parameters<typeof t>[0]) => within(nav()).getByRole('button', { name: t(key) })
+  const menu = () => within(document.getElementById('account-menu')!)
+
+  it('opens on the Dashboard for the owner', async () => {
+    await signedIn()
+    expect(tab('nav.overview')).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('heading', { level: 2, name: t('nav.overview') })).toBeInTheDocument()
+  })
+
+  it('opens on Sell for a cashier, who has no Dashboard', async () => {
+    ctx = { db, user: { id: 'cash1', role: 'cashier' } }
+    render(<Shell ctx={ctx} persist={async () => true} />)
+    expect(await screen.findByLabelText(t('sell.search'))).toBeInTheDocument()
+    expect(tab('nav.sell')).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('keeps Dashboard, Sell, Sales history and Cash and load on the phone bar', async () => {
+    await signedIn()
+    for (const key of ['nav.overview', 'nav.sell', 'nav.sales', 'nav.cash'] as const)
+      expect(tab(key)).not.toHaveClass('wide-tab')
+    for (const key of ['nav.products', 'nav.stock', 'nav.reports'] as const)
+      expect(tab(key)).toHaveClass('wide-tab')
+  })
+
+  it('lists the pages left off the phone bar in the account menu', async () => {
+    const user = await signedIn()
+    await user.click(screen.getByRole('button', { name: /Maria Santos/ }))
+    await user.click(menu().getByRole('button', { name: t('nav.stock') }))
+    expect(await screen.findByText(t('stock.none'))).toBeInTheDocument()
+  })
+
+  it('counts low stock on More, since Stocks is under it on a phone', async () => {
+    await saveProduct(ctx, {
+      productId: 'p1',
+      name: 'Coke',
+      barcodes: [],
+      sellOptions: [{ id: 'o1', label: 'Bottle', pieces: 1, priceCentavos: 2000 }],
+      costCentavos: null,
+      reorderLevel: 0,
+      ageRestricted: false,
+      active: true,
+      photoId: null,
+    })
+    await signedIn()
+    const more = screen.getByRole('button', { name: /Maria Santos/ })
+    await vi.waitFor(() => expect(more.querySelector('.count')).toHaveTextContent('1'))
+  })
+
+  it('closes Settings back to the page it was opened from', async () => {
+    const user = await signedIn()
+    await user.click(tab('nav.sales'))
+    await user.click(screen.getByRole('button', { name: /Maria Santos/ }))
+    await user.click(menu().getByRole('button', { name: t('nav.settings') }))
+    await user.click(await screen.findByRole('button', { name: t('settings.close') }))
+    expect(await screen.findByText(t('sales.title'))).toBeInTheDocument()
+  })
+
+  it('has dark mode and language under Settings, Appearance', async () => {
+    const user = await signedIn()
+    await user.click(screen.getByRole('button', { name: /Maria Santos/ }))
+    await user.click(menu().getByRole('button', { name: t('nav.settings') }))
+    await user.click(await screen.findByRole('button', { name: t('settings.appearance') }))
+    expect(screen.getByRole('switch', { name: t('theme.dark') })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filipino' })).toBeInTheDocument()
   })
 })

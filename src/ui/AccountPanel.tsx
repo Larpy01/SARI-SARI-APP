@@ -59,15 +59,28 @@ export default function AccountPanel({
   return (
     <section className="panel">
       <h2>{t('account.title')}</h2>
-      <dl className="facts">
-        <dt>{t('account.name')}</dt>
-        <dd>{user.displayName}</dd>
-        <dt>{t('account.username')}</dt>
-        <dd>{user.username}</dd>
-        <dt>{t('account.role')}</dt>
-        <dd>{t(user.role === 'owner' ? 'role.owner' : 'role.cashier')}</dd>
-        <dt>{t('account.device')}</dt>
-        <dd>{`${deviceName} (${deviceCode})`}</dd>
+      <dl className="setting-rows">
+        <div className="setting-row">
+          <dt>{t('account.name')}</dt>
+          <dd>
+            <span className="avatar" aria-hidden="true">
+              {user.displayName.slice(0, 1).toUpperCase()}
+            </span>
+            {user.displayName}
+          </dd>
+        </div>
+        <div className="setting-row">
+          <dt>{t('account.username')}</dt>
+          <dd>{user.username}</dd>
+        </div>
+        <div className="setting-row">
+          <dt>{t('account.role')}</dt>
+          <dd>{t(user.role === 'owner' ? 'role.owner' : 'role.cashier')}</dd>
+        </div>
+        <div className="setting-row">
+          <dt>{t('account.device')}</dt>
+          <dd>{`${deviceName} (${deviceCode})`}</dd>
+        </div>
       </dl>
 
       <h3>{t('account.passwordTitle')}</h3>
@@ -103,10 +116,12 @@ export default function AccountPanel({
         </button>
       </form>
 
-      <p>{t('account.signOutNote')}</p>
-      <button type="button" onClick={onSignOut}>
-        {t('account.signOut')}
-      </button>
+      <div className="setting-row">
+        <p>{t('account.signOutNote')}</p>
+        <button type="button" onClick={onSignOut}>
+          {t('account.signOut')}
+        </button>
+      </div>
     </section>
   )
 }

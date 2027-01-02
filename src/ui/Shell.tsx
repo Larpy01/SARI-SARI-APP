@@ -9,6 +9,7 @@ import { SessionContext } from '../session/context'
 import AccountMenu from './AccountMenu'
 import NavIcon from './NavIcon'
 import OverviewScreen from './OverviewScreen'
+import PageHeader from './PageHeader'
 import ReportsScreen from './ReportsScreen'
 import StorageWarning from './StorageWarning'
 import ProductsScreen from './ProductsScreen'
@@ -55,7 +56,13 @@ const groups: { id: string; label?: LabelKey; pages: { id: Tab; label: LabelKey 
   { id: 'settings', pages: [{ id: 'settings', label: 'nav.settings' }] },
 ]
 
-const WIDE_ONLY: Tab[] = ['overview', 'reports', 'products']
+// A phone's tab bar holds the everyday pages. The rest are under More.
+const WIDE_ONLY = ['products', 'stock', 'reports'] as const
+const underMore = (tab: Tab) => (WIDE_ONLY as readonly Tab[]).includes(tab)
+
+const titles = Object.fromEntries(
+  groups.flatMap((group) => group.pages.map((page) => [page.id, page.label])),
+) as Record<Tab, LabelKey>
 
 const COLLAPSE_KEY = 'sarisari.sidebarCollapsed'
 
@@ -66,11 +73,16 @@ export default function Shell({
   ctx: Ctx
   persist?: () => Promise<boolean>
 }) {
-  const [tab, setTab] = useState<Tab>('sell')
+  const owner = can(ctx.user.role, 'settings.manage')
+  // The Dashboard is the first page, for those who may see it.
+  const [chosen, setTab] = useState<Tab>(owner ? 'overview' : 'sell')
+  // A role can change while the app is open.
+  const tab: Tab = !owner && (chosen === 'overview' || chosen === 'reports') ? 'sell' : chosen
+  // Where closing Settings goes back to.
+  const [back, setBack] = useState<Tab>(chosen)
   const cartState = useCart()
   const session = useContext(SessionContext)
   const signedIn = session?.status === 'signedIn'
-  const owner = can(ctx.user.role, 'settings.manage')
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem(COLLAPSE_KEY) === 'yes'
@@ -109,6 +121,7 @@ export default function Shell({
 
   function go(next: Tab, settings: SettingsSection = 'account') {
     setSection(settings)
+    if (next === 'settings' && tab !== 'settings') setBack(tab)
     setTab(next)
     setAsked((now) => ({ text: '', n: now.n }))
   }
@@ -201,8 +214,7 @@ export default function Shell({
                   key={id}
                   type="button"
                   aria-current={tab === id ? 'page' : undefined}
-                  // These live under More on a phone, where the row of tabs has room for four.
-                  className={WIDE_ONLY.includes(id) ? 'wide-tab' : undefined}
+                  className={underMore(id) ? 'wide-tab' : undefined}
                   title={collapsed ? t(label) : undefined}
                   aria-describedby={id === 'stock' && lowCount ? 'low-count' : undefined}
                   onClick={() => go(id)}
@@ -227,10 +239,13 @@ export default function Shell({
         {session?.status === 'signedIn' && (
           <AccountMenu
             user={session.user}
-            current={tab === 'settings' || WIDE_ONLY.includes(tab)}
+            current={tab === 'settings' || underMore(tab)}
             pages={
-              owner ? ['products', 'overview', 'reports', 'settings'] : ['products', 'settings']
+              owner
+                ? ['settings', 'products', 'stock', 'reports']
+                : ['settings', 'products', 'stock']
             }
+            lowCount={lowCount ?? 0}
             onOpen={go}
             onSignOut={() => void session.signOut()}
           />
@@ -238,7 +253,11 @@ export default function Shell({
         {!signedIn && <ThemeSwitch className="rail-switch" />}
       </nav>
       <main className="shell-main">
-        <SyncBadge db={ctx.db} onOpen={signedIn ? () => go('settings', 'sync') : undefined} />
+        {tab !== 'settings' && (
+          <PageHeader title={t(titles[tab])}>
+            <SyncBadge db={ctx.db} onOpen={signedIn ? () => go('settings', 'sync') : undefined} />
+          </PageHeader>
+        )}
         {persistent === false && <StorageWarning />}
         {tab === 'sell' && (
           <SellScreen key={asked.n} ctx={ctx} cartState={cartState} initialSearch={asked.text} />
@@ -249,7 +268,14 @@ export default function Shell({
         {tab === 'sales' && <SalesList ctx={ctx} />}
         {tab === 'overview' && owner && <OverviewScreen ctx={ctx} />}
         {tab === 'reports' && owner && <ReportsScreen ctx={ctx} />}
-        {tab === 'settings' && <SettingsScreen key={section} ctx={ctx} initialSection={section} />}
+        {tab === 'settings' && (
+          <SettingsScreen
+            key={section}
+            ctx={ctx}
+            initialSection={section}
+            onClose={() => go(back)}
+          />
+        )}
       </main>
     </div>
   )

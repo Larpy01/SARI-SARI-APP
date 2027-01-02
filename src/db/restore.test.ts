@@ -116,7 +116,8 @@ it('refuses a backup of the test data from before syncing', async () => {
 it('refuses the whole file when one record is damaged', async () => {
   await trade(db)
   const file = JSON.parse(await buildBackup(db))
-  file.events[2].payload.totalCentavos = 1
+  const sale = file.events.find((e: { type: string }) => e.type === 'sale.created')
+  sale.payload.totalCentavos = 1
   expect(() => readBackup(JSON.stringify(file))).toThrow('unreadable')
 })
 

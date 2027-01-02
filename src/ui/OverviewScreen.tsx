@@ -166,8 +166,6 @@ export default function OverviewScreen({ ctx }: { ctx: Ctx }) {
 
   return (
     <section className="screen overview">
-      <h2>{t('nav.overview')}</h2>
-
       <Card
         title={t('kpi.day')}
         chart={

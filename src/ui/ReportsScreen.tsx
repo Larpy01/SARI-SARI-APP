@@ -32,7 +32,6 @@ export default function ReportsScreen({ ctx }: { ctx: Ctx }) {
 
   return (
     <section className="screen">
-      <h2>{t('nav.reports')}</h2>
       <div className="segments" role="group" aria-label={t('report.period')}>
         {(
           [
@@ -74,12 +73,7 @@ export default function ReportsScreen({ ctx }: { ctx: Ctx }) {
 
       {summary && (
         <>
-          <button
-            type="button"
-            className="primary"
-            disabled={busy}
-            onClick={() => void download()}
-          >
+          <button type="button" className="primary" disabled={busy} onClick={() => void download()}>
             {t('report.download')}
           </button>
           {error && (

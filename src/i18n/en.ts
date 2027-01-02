@@ -342,7 +342,8 @@ export const en = {
   'attention.reason.clock_ahead':
     'The clock was ahead when you counted. Fix the time, then count again.',
   'restore.title': 'Restore from a backup',
-  'restore.explain': 'Adds the records from a backup file that this device does not have. Nothing is removed. Records that were never sent will be sent.',
+  'restore.explain':
+    'Adds the records from a backup file that this device does not have. Nothing is removed. Records that were never sent will be sent.',
   'restore.file': 'Backup file',
   'restore.found': 'New on this device: {added}. Never sent: {unsent}.',
   'restore.button': 'Restore these records',
@@ -441,6 +442,8 @@ export const en = {
   'report.download': 'Download PDF',
   'report.downloadFailed': 'Could not make the PDF. Try again.',
   'report.badRange': 'The From date must be on or before the To date',
+  'settings.appearance': 'Appearance',
+  'settings.close': 'Close settings',
   'settings.sections': 'Settings sections',
   'theme.dark': 'Dark mode',
   'nav.search': 'Find a product',

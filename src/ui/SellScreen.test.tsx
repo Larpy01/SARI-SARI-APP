@@ -184,8 +184,7 @@ describe('SellScreen', () => {
     render(<SellScreen ctx={cashier} />)
     await user.click(await tile('Coke 1.5L'))
     await user.click(payButton())
-    await screen.findByText(t('pay.newSale'))
-    const dialog = screen.getByRole('dialog', { name: t('pay.receipt') })
+    const dialog = await screen.findByRole('dialog', { name: t('pay.receipt') })
     expect(dialog).toHaveTextContent('Coke 1.5L')
     // The products stay on the screen behind the receipt.
     expect(screen.getByLabelText(t('sell.search'))).toBeInTheDocument()

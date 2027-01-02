@@ -51,7 +51,7 @@ describe('signing in', () => {
     const user = userEvent.setup()
     render(<App open={open} api={signInApi(login)} />)
     await fillAndSubmit(user)
-    expect(await screen.findByLabelText(t('sell.search'))).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: t('nav.overview') })).toBeInTheDocument()
     expect(await loadSession(db)).toEqual(ownerSession)
   })
 
@@ -102,7 +102,7 @@ describe('signing in', () => {
     await user.type(screen.getByLabelText(t('signin.password')), 'Maria-pass-1')
     await user.dblClick(screen.getByRole('button', { name: t('signin.button') }))
     finish(ownerSession)
-    await screen.findByLabelText(t('sell.search'))
+    await screen.findByRole('heading', { name: t('nav.overview') })
     expect(login).toHaveBeenCalledTimes(1)
   })
 
@@ -137,7 +137,7 @@ describe('first owner setup', () => {
     const user = userEvent.setup()
     render(<App open={open} api={setupApi(setup)} />)
     await fill(user)
-    expect(await screen.findByLabelText(t('sell.search'))).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: t('nav.overview') })).toBeInTheDocument()
     expect(setup).toHaveBeenCalledWith(
       expect.objectContaining({
         setupCode: 'the-code',

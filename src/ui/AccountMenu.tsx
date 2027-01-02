@@ -1,26 +1,30 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AuthUser } from '../api/types'
-import { LANGUAGES, setLanguage, t, useLanguage } from '../i18n/t'
+import { LANGUAGES, t, useLanguage } from '../i18n/t'
+import LanguageChoice from './LanguageChoice'
 import NavIcon from './NavIcon'
 import ThemeSwitch from './ThemeSwitch'
 
-type MenuPage = 'products' | 'overview' | 'reports' | 'settings'
+type MenuPage = 'products' | 'stock' | 'reports' | 'settings'
 
 /** The signed-in person at the bottom of the sidebar, with Settings and Sign out. */
 export default function AccountMenu({
   user,
   current,
   pages,
+  lowCount,
   onOpen,
   onSignOut,
 }: {
   user: AuthUser
   current: boolean
   pages: MenuPage[]
+  lowCount: number
   onOpen: (page: MenuPage) => void
   onSignOut: () => void
 }) {
   const [open, setOpen] = useState(false)
+  const [languagesOpen, setLanguagesOpen] = useState(false)
   const language = useLanguage()
   const root = useRef<HTMLDivElement>(null)
   const toggle = useRef<HTMLButtonElement>(null)
@@ -43,41 +47,51 @@ export default function AccountMenu({
     }
   }, [open])
 
+  function pageButton(page: MenuPage) {
+    return (
+      <button
+        key={page}
+        type="button"
+        onClick={() => {
+          setOpen(false)
+          onOpen(page)
+        }}
+      >
+        <NavIcon name={page} />
+        {t(`nav.${page}`)}
+        {page === 'stock' && lowCount > 0 && (
+          <span className="count" aria-hidden="true">
+            {lowCount}
+          </span>
+        )}
+      </button>
+    )
+  }
+
   return (
     <div className="account" ref={root}>
       {open && (
         <div className="account-menu" id="account-menu">
           <p className="account-username">{user.username}</p>
-          {pages.map((page) => (
-            <button
-              key={page}
-              type="button"
-              className={page === 'settings' ? undefined : 'phone-only'}
-              onClick={() => {
-                setOpen(false)
-                onOpen(page)
-              }}
-            >
-              <NavIcon name={page} />
-              {t(`nav.${page}`)}
-            </button>
-          ))}
+          {pages.filter((page) => page === 'settings').map((page) => pageButton(page))}
+          <button
+            type="button"
+            className="language-toggle"
+            aria-expanded={languagesOpen}
+            onClick={() => setLanguagesOpen((value) => !value)}
+          >
+            <NavIcon name="language" />
+            {t('lang.title')}
+            <span className="chosen">{LANGUAGES.find(({ id }) => id === language)?.name}</span>
+            <NavIcon name="chevron" />
+          </button>
+          {languagesOpen && <LanguageChoice />}
           <ThemeSwitch />
-          <div className="languages" role="group" aria-label={t('lang.title')}>
-            <p>{t('lang.title')}</p>
-            {LANGUAGES.map(({ id, name }) => (
-              <button
-                key={id}
-                type="button"
-                lang={id}
-                aria-pressed={language === id}
-                onClick={() => setLanguage(id)}
-              >
-                {name}
-              </button>
-            ))}
+          <div className="phone-only menu-pages">
+            {pages.filter((page) => page !== 'settings').map((page) => pageButton(page))}
           </div>
-          <button type="button" onClick={onSignOut}>
+          <hr />
+          <button type="button" className="sign-out" onClick={onSignOut}>
             <NavIcon name="signOut" />
             {t('account.signOut')}
           </button>
@@ -96,10 +110,16 @@ export default function AccountMenu({
           {user.displayName.slice(0, 1).toUpperCase()}
         </span>
         <span className="more-label">{t('nav.more')}</span>
+        {lowCount > 0 && (
+          <span className="count phone-only" aria-hidden="true">
+            {lowCount}
+          </span>
+        )}
         <span className="account-name">
           {user.displayName}
           <small>{t(user.role === 'owner' ? 'role.owner' : 'role.cashier')}</small>
         </span>
+        <NavIcon name="updown" />
       </button>
     </div>
   )

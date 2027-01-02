@@ -327,13 +327,15 @@ export const fil: Record<LabelKey, string> = {
   'attention.reason.clock_ahead':
     'Advance ang oras nang magbilang ka. Ayusin ang oras, saka magbilang ulit.',
   'restore.title': 'Ibalik mula sa backup',
-  'restore.explain': 'Idinadagdag ang mga tala sa backup file na wala sa device na ito. Walang inaalis. Ipapadala ang mga talang hindi pa naipapadala.',
+  'restore.explain':
+    'Idinadagdag ang mga tala sa backup file na wala sa device na ito. Walang inaalis. Ipapadala ang mga talang hindi pa naipapadala.',
   'restore.file': 'Backup file',
   'restore.found': 'Bago sa device na ito: {added}. Hindi pa naipadala: {unsent}.',
   'restore.button': 'Ibalik ang mga talang ito',
   'restore.done': 'Mga talang naibalik: {n}',
   'restore.unreadable': 'Hindi ito backup file, o sira ito. Walang binago.',
-  'restore.test_data': 'Test data bago ang pag-sync ang laman ng backup na ito, kaya hindi ito maibabalik.',
+  'restore.test_data':
+    'Test data bago ang pag-sync ang laman ng backup na ito, kaya hindi ito maibabalik.',
   'restore.needs_fresh': 'May test data pa ang device na ito. Magsimula muli muna.',
   'restore.failed': 'Hindi gumana. Walang binago.',
   'maint.title': 'Backup at pag-reset',
@@ -425,6 +427,8 @@ export const fil: Record<LabelKey, string> = {
   'report.download': 'I-download ang PDF',
   'report.downloadFailed': 'Hindi magawa ang PDF. Subukang muli.',
   'report.badRange': 'Ang petsang Mula ay dapat hindi lampas sa petsang Hanggang',
+  'settings.appearance': 'Itsura',
+  'settings.close': 'Isara ang settings',
   'settings.sections': 'Mga bahagi ng settings',
   'theme.dark': 'Madilim na tema',
   'nav.search': 'Humanap ng produkto',
