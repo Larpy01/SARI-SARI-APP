@@ -138,3 +138,12 @@ describe('marking pushed events', () => {
     expect(await stockOf()).toBe(10)
   })
 })
+
+it('keeps pulling past a record type it does not know', async () => {
+  await applyPulled(db, [
+    theirs(1, 'future.thing' as PulledEvent['type'], {}),
+    theirs(2, 'product.saved', productPayload()),
+  ])
+  expect(await pullCursor(db)).toBe(2)
+  expect(await db.products.count()).toBe(1)
+})

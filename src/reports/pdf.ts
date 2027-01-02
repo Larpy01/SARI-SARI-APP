@@ -1,6 +1,7 @@
 import type { ProductRow, StockRow } from '../db/schema'
 import { availablePieces } from '../db/projections'
 import { formatPeso } from '../domain/money'
+import { paymentLabel } from './paymentLabel'
 import { t } from '../i18n/t'
 import type { Summary } from './summary'
 import type { SaleRow } from '../db/schema'
@@ -58,7 +59,13 @@ export async function downloadReport({ from, to, summary, sales, products, stock
 
   table(
     t('nav.overview'),
-    [t('report.sales'), t('sales.count'), t('report.average'), t('report.items'), t('report.profit')],
+    [
+      t('report.sales'),
+      t('sales.count'),
+      t('report.average'),
+      t('report.items'),
+      t('report.profit'),
+    ],
     [
       [
         money(summary.totalCentavos),
@@ -99,9 +106,7 @@ export async function downloadReport({ from, to, summary, sales, products, stock
         s.receiptNo,
         when(s.recordedAt),
         s.lines.map((l) => `${l.qty} x ${l.name} (${l.label})`).join('\n'),
-        s.payment.method === 'cash'
-          ? t('pay.cash')
-          : `${t(`wallet.${s.payment.wallet}`)} ${s.payment.reference}`,
+        paymentLabel(s.payment),
         money(s.totalCentavos),
       ]),
   )

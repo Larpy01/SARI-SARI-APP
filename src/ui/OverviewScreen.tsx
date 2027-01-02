@@ -34,7 +34,15 @@ function Change({ now, before }: { now: number; before: number }) {
 }
 
 /** A chart on the left and, on wide screens, its figures on the right. */
-function Card({ title, chart, children }: { title: string; chart: ReactNode; children: ReactNode }) {
+function Card({
+  title,
+  chart,
+  children,
+}: {
+  title: string
+  chart: ReactNode
+  children: ReactNode
+}) {
   return (
     <article className="card">
       <h3>{title}</h3>
@@ -70,7 +78,12 @@ function Comparison({
   const rows = [
     { label: 'report.sales', a: now.totalCentavos, b: before.totalCentavos, show: formatPeso },
     { label: 'sales.count', a: now.count, b: before.count, show: String },
-    { label: 'report.average', a: now.averageCentavos, b: before.averageCentavos, show: formatPeso },
+    {
+      label: 'report.average',
+      a: now.averageCentavos,
+      b: before.averageCentavos,
+      show: formatPeso,
+    },
   ] as const
   return rows.map(({ label, a, b, show }) => (
     <Value
@@ -135,6 +148,10 @@ export default function OverviewScreen({ ctx }: { ctx: Ctx }) {
     { label: t('pay.cash'), centavos: summary.byPayment.cash },
     { label: t('wallet.gcash'), centavos: summary.byPayment.gcash },
     { label: t('wallet.maya'), centavos: summary.byPayment.maya },
+    // Only once there is any, so the chart is not cluttered before utang is in use.
+    ...(summary.byPayment.utang
+      ? [{ label: t('pay.utang'), centavos: summary.byPayment.utang }]
+      : []),
     { label: t('wallet.other'), centavos: summary.byPayment.other, rest: true },
   ]
   const shares: Slice[] = [

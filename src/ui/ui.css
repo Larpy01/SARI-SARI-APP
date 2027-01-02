@@ -1587,3 +1587,15 @@ body:has(.auth) .app-header {
   margin: -0.25rem 0 0;
   font-size: 0.875rem;
 }
+
+/* One step of the fee chart: the limit beside its fee. */
+.fee-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.fee-row input {
+  width: 100%;
+  min-width: 0;
+}

@@ -35,4 +35,6 @@ Add your real products only after every device has done this.
 - A cashier's records wait on the device until that cashier is signed in.
 - Keep every device on automatic date and time.
 - Do not edit `products` or `stock` by hand in Neon. The devices will not see it.
-- There is no "restore from backup" yet. The backup file is for safekeeping.
+- To restore: sign in as the owner, Settings → Sync → **Restore from a backup**, pick the file, then **Restore these records**. It only adds what the device is missing. It does not rebuild the Neon database: for that, use a Neon branch or restore.
+- A backup holds only what was on that device when you downloaded it. Download one regularly.
+- Backups downloaded with an earlier copy of the app cannot be restored.

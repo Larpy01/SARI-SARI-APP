@@ -1,17 +1,10 @@
 import type { PulledEvent, PushResult } from '../api/types'
 import type { StoreEvent } from '../domain/events'
-import { applyEvent, orderEvents, rebuildProjections } from './projections'
+import { applyEvent, editTarget, orderEvents, rebuildProjections } from './projections'
 import type { StoreDb } from './schema'
+import { storeTables } from './tables'
 
-const allTables = (db: StoreDb) => [
-  db.events,
-  db.meta,
-  db.products,
-  db.stock,
-  db.movements,
-  db.sales,
-  db.settings,
-]
+const allTables = (db: StoreDb) => [db.events, db.meta, ...storeTables(db)]
 
 /** The number of the last event received from the server. */
 export async function pullCursor(db: StoreDb): Promise<number> {
@@ -52,8 +45,7 @@ export async function applyPulled(db: StoreDb, events: PulledEvent[]): Promise<v
       // Edits not sent yet are newer than what just arrived, so they stay on top.
       // A held edit older than what the server now has stays underneath.
       for (const e of orderEvents(await db.events.toArray())) {
-        const edit = e.type === 'product.saved' || e.type === 'settings.changed'
-        if (e.syncState === 'pending' && edit) await applyEvent(db, e)
+        if (e.syncState === 'pending' && editTarget(e)) await applyEvent(db, e)
       }
     }
     await db.meta.put({ key: 'pullCursor', value: cursor })

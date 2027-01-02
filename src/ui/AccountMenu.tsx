@@ -4,6 +4,8 @@ import { LANGUAGES, setLanguage, t, useLanguage } from '../i18n/t'
 import NavIcon from './NavIcon'
 import ThemeSwitch from './ThemeSwitch'
 
+type MenuPage = 'products' | 'overview' | 'reports' | 'settings'
+
 /** The signed-in person at the bottom of the sidebar, with Settings and Sign out. */
 export default function AccountMenu({
   user,
@@ -14,8 +16,8 @@ export default function AccountMenu({
 }: {
   user: AuthUser
   current: boolean
-  pages: ('overview' | 'reports' | 'settings')[]
-  onOpen: (page: 'overview' | 'reports' | 'settings') => void
+  pages: MenuPage[]
+  onOpen: (page: MenuPage) => void
   onSignOut: () => void
 }) {
   const [open, setOpen] = useState(false)

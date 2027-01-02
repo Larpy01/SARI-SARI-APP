@@ -14,13 +14,14 @@ import StorageWarning from './StorageWarning'
 import ProductsScreen from './ProductsScreen'
 import SalesList from './SalesList'
 import SellScreen from './SellScreen'
+import CashScreen from './CashScreen'
 import SettingsScreen, { type SettingsSection } from './SettingsScreen'
 import StockScreen from './StockScreen'
 import SyncBadge from './SyncBadge'
 import ThemeSwitch from './ThemeSwitch'
 import { useCart } from './useCart'
 
-type Tab = 'sell' | 'products' | 'stock' | 'sales' | 'overview' | 'reports' | 'settings'
+type Tab = 'cash' | 'sell' | 'products' | 'stock' | 'sales' | 'overview' | 'reports' | 'settings'
 
 // Sidebar sections, in order. Settings has no heading: signed in, it lives in the account menu.
 const groups: { id: string; label?: LabelKey; pages: { id: Tab; label: LabelKey }[] }[] = [
@@ -38,6 +39,11 @@ const groups: { id: string; label?: LabelKey; pages: { id: Tab; label: LabelKey 
     ],
   },
   {
+    id: 'money',
+    label: 'nav.groupMoney',
+    pages: [{ id: 'cash', label: 'nav.cash' }],
+  },
+  {
     id: 'inventory',
     label: 'nav.groupInventory',
     pages: [
@@ -48,6 +54,8 @@ const groups: { id: string; label?: LabelKey; pages: { id: Tab; label: LabelKey 
   { id: 'reports', label: 'nav.groupReports', pages: [{ id: 'reports', label: 'nav.reports' }] },
   { id: 'settings', pages: [{ id: 'settings', label: 'nav.settings' }] },
 ]
+
+const WIDE_ONLY: Tab[] = ['overview', 'reports', 'products']
 
 const COLLAPSE_KEY = 'sarisari.sidebarCollapsed'
 
@@ -193,7 +201,8 @@ export default function Shell({
                   key={id}
                   type="button"
                   aria-current={tab === id ? 'page' : undefined}
-                  className={id === 'overview' || id === 'reports' ? 'wide-tab' : undefined}
+                  // These live under More on a phone, where the row of tabs has room for four.
+                  className={WIDE_ONLY.includes(id) ? 'wide-tab' : undefined}
                   title={collapsed ? t(label) : undefined}
                   aria-describedby={id === 'stock' && lowCount ? 'low-count' : undefined}
                   onClick={() => go(id)}
@@ -218,8 +227,10 @@ export default function Shell({
         {session?.status === 'signedIn' && (
           <AccountMenu
             user={session.user}
-            current={tab === 'settings' || tab === 'overview' || tab === 'reports'}
-            pages={owner ? ['overview', 'reports', 'settings'] : ['settings']}
+            current={tab === 'settings' || WIDE_ONLY.includes(tab)}
+            pages={
+              owner ? ['products', 'overview', 'reports', 'settings'] : ['products', 'settings']
+            }
             onOpen={go}
             onSignOut={() => void session.signOut()}
           />
@@ -234,6 +245,7 @@ export default function Shell({
         )}
         {tab === 'products' && <ProductsScreen ctx={ctx} />}
         {tab === 'stock' && <StockScreen ctx={ctx} />}
+        {tab === 'cash' && <CashScreen ctx={ctx} />}
         {tab === 'sales' && <SalesList ctx={ctx} />}
         {tab === 'overview' && owner && <OverviewScreen ctx={ctx} />}
         {tab === 'reports' && owner && <ReportsScreen ctx={ctx} />}

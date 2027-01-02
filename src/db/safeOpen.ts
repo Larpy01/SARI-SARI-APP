@@ -1,4 +1,5 @@
 import { t } from '../i18n/t'
+import { catchUp } from './catchUp'
 import { openStoreDb, type StoreDb } from './schema'
 
 export type OpenResult = { ok: true; db: StoreDb } | { ok: false; message: string }
@@ -10,6 +11,8 @@ export async function openStoreDbSafely(
   try {
     const db = open()
     await db.open()
+    // A damaged record must not keep the store from opening; the tables stay as they were.
+    await catchUp(db).catch(() => {})
     return { ok: true, db }
   } catch {
     return { ok: false, message: t('storage.cannotOpen') }

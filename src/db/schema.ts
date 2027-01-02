@@ -39,6 +39,47 @@ export interface SaleRow {
   voidReturned?: boolean
 }
 
+export type Account = 'drawer' | 'gcash' | 'maya' | 'load'
+
+/** One change to a money account, in centavos. */
+export interface MoneyRow {
+  eventId: string
+  line: number
+  account: Account
+  delta: number
+  at: string
+  /** Set on a sale's own rows, so a void can take them back. */
+  saleId?: string
+  isVoid?: boolean
+}
+
+/** One change to what a customer owes. */
+export interface UtangRow {
+  eventId: string
+  line: number
+  customerId: string
+  delta: number
+  at: string
+  saleId?: string
+  isVoid?: boolean
+}
+
+/** The newest count of a money account. Movements up to `at` are part of it. */
+export interface CountRow {
+  account: Account
+  countedCentavos: number
+  at: string
+  countId: string
+}
+
+export interface CustomerRow {
+  customerId: string
+  name: string
+  phone?: string
+  creditLimitCentavos: number | null
+  active: boolean
+}
+
 export interface PhotoRow {
   id: string
   blob: Blob
@@ -60,6 +101,10 @@ export class StoreDb extends Dexie {
   settings!: Table<KeyValueRow, string>
   meta!: Table<KeyValueRow, string>
   movements!: Table<MovementRow, [string, number]>
+  customers!: Table<CustomerRow, string>
+  utang!: Table<UtangRow, [string, number]>
+  money!: Table<MoneyRow, [string, number]>
+  counts!: Table<CountRow, string>
 
   constructor(name: string) {
     super(name)
@@ -73,6 +118,12 @@ export class StoreDb extends Dexie {
       meta: '&key',
     })
     this.version(2).stores({ movements: '[eventId+line], productId' })
+    this.version(3).stores({
+      customers: '&customerId',
+      utang: '[eventId+line], customerId, saleId',
+      money: '[eventId+line], account, saleId',
+      counts: '&account',
+    })
   }
 }
 

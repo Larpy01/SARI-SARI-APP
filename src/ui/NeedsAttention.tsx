@@ -25,11 +25,17 @@ async function describe(db: StoreDb, e: StoreEvent): Promise<string> {
     case 'product.saved':
       return t('attention.product', { name: p.name ?? '' })
     case 'settings.changed':
+    case 'fees.changed':
+    case 'load.settings':
       return t('attention.setting')
-    default: {
+    case 'stock.received':
+    case 'stock.adjusted':
+    case 'stock.counted': {
       const product = await db.products.get(p.productId ?? '')
       return t('attention.stock', { name: product?.name ?? '' })
     }
+    default:
+      return t('attention.money')
   }
 }
 

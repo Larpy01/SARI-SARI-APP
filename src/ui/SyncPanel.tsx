@@ -5,6 +5,7 @@ import { can } from '../domain/permissions'
 import { t } from '../i18n/t'
 import { useSync } from '../sync/context'
 import MaintenancePanel from './MaintenancePanel'
+import RestorePanel from './RestorePanel'
 import NeedsAttention from './NeedsAttention'
 import { lastSynced } from './syncText'
 
@@ -60,7 +61,12 @@ export default function SyncPanel({ db, user }: { db: StoreDb; user: Ctx['user']
         </button>
         <NeedsAttention db={db} />
       </section>
-      {can(user.role, 'settings.manage') && <MaintenancePanel db={db} />}
+      {can(user.role, 'settings.manage') && (
+        <>
+          <MaintenancePanel db={db} />
+          <RestorePanel db={db} />
+        </>
+      )}
     </>
   )
 }

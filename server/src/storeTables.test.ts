@@ -122,3 +122,84 @@ describe('products and stock tables', () => {
     expect(await snapshot()).toEqual(before)
   })
 })
+
+describe('money tables', () => {
+  const money = async (account: string) => {
+    const [row] = await db.query(
+      `select (coalesce(c.counted, 0) + coalesce(sum(m.delta) filter
+                (where c.counted_at is null or m.at > c.counted_at), 0))::int as total
+         from (select $1::text as account) a
+         left join money_counts c on c.account = a.account
+         left join money_movements m on m.account = a.account
+        group by c.counted, c.counted_at`,
+      [account],
+    )
+    return row.total
+  }
+  const owed = async () =>
+    (await db.query(`select coalesce(sum(delta), 0)::int as total from utang_movements`))[0].total
+
+  const paid = (id: string, saleId: string, at: string, payment: unknown) =>
+    ev(id, 'sale.created', { saleId, totalCentavos: 7_500, lines: [], payment }, at)
+
+  const day = () => [
+    ev('c0', 'money.counted', { account: 'drawer', countedCentavos: 100_000 }, '02:00'),
+    paid('old', 's0', '01:00', { method: 'cash' }), // before the count: part of it
+    paid('s1', 's1', '03:00', { method: 'cash' }),
+    ev(
+      'in',
+      'cash.entry',
+      { direction: 'in', wallet: 'gcash', amountCentavos: 50_000, feeCentavos: 1_000 },
+      '03:10',
+    ),
+    ev(
+      'out',
+      'cash.entry',
+      { direction: 'out', wallet: 'gcash', amountCentavos: 100_000, feeCentavos: 2_000 },
+      '03:20',
+    ),
+    ev('w', 'cash.withdrawn', { amountCentavos: 10_000 }, '03:30'),
+    paid('u', 'su', '03:40', { method: 'utang', customerId: 'c1' }),
+    ev('pay', 'utang.payment', { customerId: 'c1', amountCentavos: 5_000, via: 'gcash' }, '03:50'),
+  ]
+
+  it('adds up the drawer, wallets and utang, also after a rebuild', async () => {
+    await push(...day())
+    for (let round = 0; round < 2; round++) {
+      expect(await money('drawer')).toBe(50_500)
+      expect(await money('gcash')).toBe(55_000)
+      expect(await owed()).toBe(2_500)
+      await db.query(`select rebuild_store_tables()`)
+    }
+  })
+
+  it('takes a voided sale back out once', async () => {
+    await push(...day(), voided('v1', 's1', false, '04:00'), voided('v2', 's1', true, '04:10'))
+    await push(voided('v3', 'su', true, '04:20'))
+    expect(await money('drawer')).toBe(43_000)
+    expect(await owed()).toBe(-5_000)
+  })
+
+  it('moves the load balance and keeps customers', async () => {
+    await push(
+      ev('lc', 'money.counted', { account: 'load', countedCentavos: 50_000 }, '01:00'),
+      ev('l1', 'load.sale', { faceCentavos: 10_000, priceCentavos: 10_500 }, '02:00'),
+      ev(
+        'l2',
+        'load.topup',
+        { faceCentavos: 20_000, paidCentavos: 19_000, paidFrom: 'outside' },
+        '02:10',
+      ),
+      ev(
+        'cu',
+        'customer.saved',
+        { customerId: 'c1', name: 'Ben', creditLimitCentavos: null, active: true },
+        '02:20',
+      ),
+    )
+    expect(await money('load')).toBe(60_000)
+    expect(await money('drawer')).toBe(10_500)
+    const [customer] = await db.query(`select name from customers where customer_id = 'c1'`)
+    expect(customer.name).toBe('Ben')
+  })
+})

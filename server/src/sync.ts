@@ -1,4 +1,4 @@
-import { wireEventSchema, permissionForEvent, type WireEvent } from '../../src/domain/eventRules'
+import { wireEventSchema, permissionsFor, type WireEvent } from '../../src/domain/eventRules'
 import { parsePayload, type ProductSavedPayload } from '../../src/domain/events'
 import { can } from '../../src/domain/permissions'
 import { changesPrices, type PriceFields } from '../../src/domain/pricing'
@@ -115,9 +115,10 @@ export async function pushEvents(
     const { event } = checked
     if (event.userId !== caller.user.id) return reject(index, 'user_mismatch')
     if (event.deviceId !== caller.deviceId) return reject(index, 'device_mismatch')
-    if (!can(caller.user.role, permissionForEvent(event.type))) return reject(index, 'forbidden')
+    if (!permissionsFor(event.type, event.payload).every((p) => can(caller.user.role, p)))
+      return reject(index, 'forbidden')
     if (
-      event.type === 'stock.counted' &&
+      (event.type === 'stock.counted' || event.type === 'money.counted') &&
       Date.parse(checked.occurredAt) > now + COUNT_AHEAD_LIMIT_MS
     )
       return reject(index, 'clock_ahead')

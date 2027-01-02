@@ -13,7 +13,7 @@ export interface ProductTotal {
   totalCentavos: number
 }
 
-export type PaymentKey = 'cash' | 'gcash' | 'maya' | 'other'
+export type PaymentKey = 'cash' | 'gcash' | 'maya' | 'other' | 'utang'
 
 export interface Summary {
   totalCentavos: number
@@ -64,7 +64,7 @@ export function summarize(
   )
   const hours = new Map<string, Bucket>()
   const byProduct = new Map<string, ProductTotal>()
-  const byPayment: Record<PaymentKey, number> = { cash: 0, gcash: 0, maya: 0, other: 0 }
+  const byPayment: Record<PaymentKey, number> = { cash: 0, gcash: 0, maya: 0, other: 0, utang: 0 }
   let totalCentavos = 0
   let pieces = 0
   let profitCentavos = 0
@@ -72,7 +72,8 @@ export function summarize(
 
   for (const sale of kept) {
     totalCentavos += sale.totalCentavos
-    byPayment[sale.payment.method === 'cash' ? 'cash' : sale.payment.wallet] += sale.totalCentavos
+    const p = sale.payment
+    byPayment[p.method === 'online' ? p.wallet : p.method] += sale.totalCentavos
 
     const hourKey = manilaHour.format(new Date(sale.recordedAt))
     const hour = hours.get(hourKey) ?? { key: hourKey, totalCentavos: 0, count: 0 }

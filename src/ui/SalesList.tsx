@@ -12,16 +12,11 @@ import { formatPeso } from '../domain/money'
 import { can } from '../domain/permissions'
 import { today as currentDay } from '../domain/time'
 import { t } from '../i18n/t'
+import { paymentLabel } from '../reports/paymentLabel'
 import { addDays, summarize } from '../reports/summary'
 import SaleDetails from './SaleDetails'
 import VoidReturnDialog from './VoidReturnDialog'
 import Skeleton from './Skeleton'
-
-function paymentText(sale: SaleRow): string {
-  const p = sale.payment
-  if (p.method === 'cash') return t('pay.cash')
-  return `${t(`wallet.${p.wallet}` as const)} ${p.reference}`
-}
 
 /** "Dec 27, 2026" for a YYYY-MM-DD business day. */
 const dayText = (day: string) =>
@@ -150,7 +145,7 @@ export default function SalesList({ ctx }: { ctx: Ctx }) {
                 <small className="sub">
                   {new Date(sale.recordedAt).toLocaleTimeString('en-PH', { timeStyle: 'short' })}
                   {', '}
-                  {paymentText(sale)}
+                  {paymentLabel(sale.payment)}
                 </small>
               </span>
               <strong className={sale.voidedAt ? 'struck' : undefined}>

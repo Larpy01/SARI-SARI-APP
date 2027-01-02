@@ -1,12 +1,15 @@
 import {
   parsePayload,
+  payloadSchemas,
   type ProductSavedPayload,
   type SaleCreatedPayload,
   type StoreEvent,
 } from '../domain/events'
 import { businessDay } from '../domain/time'
 import type { StockRow, StoreDb } from './schema'
+import { applyMoneyEvent, applySaleMoney, reverseSaleMoney } from './money'
 import { addMovement, applyCount } from './stock'
+import { storeTables } from './tables'
 
 export type { ProductRow, SaleRow, StockRow } from './schema'
 
@@ -16,10 +19,13 @@ export const isMismatch = (r: StockRow): boolean => r.pieces < 0
 /** What can be sold now: never shows a negative number. */
 export const availablePieces = (r: StockRow | undefined): number => Math.max(0, r?.pieces ?? 0)
 
-/** What an edit replaces: one product or one setting. Other events add up instead. */
-function editTarget(e: StoreEvent): string | null {
+/** What an edit replaces: one product, setting or customer. Other events add up instead. */
+export function editTarget(e: StoreEvent): string | null {
   if (e.type === 'product.saved') return `p:${(e.payload as { productId: string }).productId}`
   if (e.type === 'settings.changed') return `s:${(e.payload as { key: string }).key}`
+  if (e.type === 'fees.changed') return `f:${(e.payload as { wallet: string }).wallet}`
+  if (e.type === 'load.settings') return 'load'
+  if (e.type === 'customer.saved') return `c:${(e.payload as { customerId: string }).customerId}`
   return null
 }
 
@@ -46,6 +52,10 @@ export function orderEvents(events: StoreEvent[]): StoreEvent[] {
 
 /** Updates the local tables for one event. Call inside a transaction on all tables. */
 export async function applyEvent(db: StoreDb, e: StoreEvent): Promise<void> {
+  // A newer version of the app may record things this one does not know. They are kept as
+  // events and left out of the tables, so that syncing carries on. A damaged record of a
+  // known type still stops the run.
+  if (!Object.hasOwn(payloadSchemas, e.type)) return
   const payload = parsePayload(e.type, e.payload)
   const move = (productId: string, delta: number, line = 0) =>
     addMovement(db, { eventId: e.id, line, productId, delta, at: e.occurredAt })
@@ -85,6 +95,7 @@ export async function applyEvent(db: StoreDb, e: StoreEvent): Promise<void> {
       })
       for (const [i, line] of p.lines.entries())
         await move(line.productId, -(line.pieces * line.qty), i)
+      await applySaleMoney(db, e, p)
       break
     }
     case 'sale.voided': {
@@ -97,6 +108,8 @@ export async function applyEvent(db: StoreDb, e: StoreEvent): Promise<void> {
         voidReason: p.reason,
         voidReturned: p.returned,
       })
+      // The money goes back whether or not the items did.
+      await reverseSaleMoney(db, e, p.saleId)
       if (!p.returned) break
       for (const [i, line] of sale.lines.entries())
         await move(line.productId, line.pieces * line.qty, i)
@@ -107,23 +120,15 @@ export async function applyEvent(db: StoreDb, e: StoreEvent): Promise<void> {
       await db.settings.put({ key: p.key, value: p.value })
       break
     }
+    default:
+      await applyMoneyEvent(db, e, payload)
   }
 }
 
 /** Throws the tables away and replays every event. Proves the tables can always be rebuilt. */
 export async function rebuildProjections(db: StoreDb): Promise<void> {
-  await db.transaction(
-    'rw',
-    [db.events, db.products, db.stock, db.movements, db.sales, db.settings],
-    async () => {
-      await Promise.all([
-        db.products.clear(),
-        db.stock.clear(),
-        db.movements.clear(),
-        db.sales.clear(),
-        db.settings.clear(),
-      ])
-      for (const e of orderEvents(await db.events.toArray())) await applyEvent(db, e)
-    },
-  )
+  await db.transaction('rw', [db.events, ...storeTables(db)], async () => {
+    await Promise.all(storeTables(db).map((table) => table.clear()))
+    for (const e of orderEvents(await db.events.toArray())) await applyEvent(db, e)
+  })
 }

@@ -8,6 +8,15 @@ export type StoreEventType =
   | 'sale.created'
   | 'sale.voided'
   | 'settings.changed'
+  | 'money.counted'
+  | 'cash.withdrawn'
+  | 'cash.entry'
+  | 'load.sale'
+  | 'load.topup'
+  | 'customer.saved'
+  | 'utang.payment'
+  | 'fees.changed'
+  | 'load.settings'
 
 export interface StoreEvent {
   id: string
@@ -96,6 +105,7 @@ const payment = z.discriminatedUnion('method', [
     wallet: z.enum(['gcash', 'maya', 'other']),
     reference: z.string().trim().min(1),
   }),
+  z.object({ method: z.literal('utang'), customerId: id }),
 ])
 
 const saleCreated = z
@@ -120,6 +130,65 @@ const saleVoided = z.object({
 
 const settingsChanged = z.object({ key: z.literal('allowSellAtZero'), value: z.boolean() })
 
+const account = z.enum(['drawer', 'gcash', 'maya', 'load'])
+const wallet = z.enum(['gcash', 'maya', 'other'])
+const amount = z.number().int().min(1).max(2_000_000_000)
+const note = z.string().max(200).optional()
+
+const moneyCounted = z.object({ account, countedCentavos: centavos })
+const cashWithdrawn = z.object({
+  entryId: id,
+  who: z.string().trim().min(1).max(60),
+  amountCentavos: amount,
+  reason: z.enum(['allowance', 'supplier', 'personal', 'other']),
+  note,
+})
+const cashEntry = z.object({
+  entryId: id,
+  direction: z.enum(['in', 'out']),
+  wallet,
+  amountCentavos: amount,
+  feeCentavos: centavos,
+  reference: z.string().trim().min(1).max(60),
+})
+const loadSale = z.object({
+  entryId: id,
+  network: z.string().trim().min(1).max(40),
+  faceCentavos: amount,
+  priceCentavos: centavos,
+  costCentavos: centavos,
+})
+const loadTopup = z.object({
+  entryId: id,
+  faceCentavos: amount,
+  paidCentavos: centavos,
+  paidFrom: z.enum(['drawer', 'gcash', 'maya', 'outside']),
+})
+const customerSaved = z.object({
+  customerId: id,
+  name: z.string().trim().min(1).max(60),
+  phone: z.string().max(30).optional(),
+  creditLimitCentavos: centavos.nullable(),
+  active: z.boolean(),
+})
+const utangPayment = z.object({
+  paymentId: id,
+  customerId: id,
+  amountCentavos: amount,
+  via: z.enum(['cash', 'gcash', 'maya']),
+  reference: z.string().max(60).optional(),
+})
+
+const feesChanged = z.object({
+  wallet: z.enum(['gcash', 'maya']),
+  rows: z
+    .array(z.object({ upToCentavos: amount, feeCentavos: centavos }))
+    .min(1)
+    .max(40)
+    .refine((rows) => rows.every((r, i) => i === 0 || r.upToCentavos > rows[i - 1].upToCentavos)),
+})
+const loadSettings = z.object({ discountPercent: z.number().min(0).max(100) })
+
 export const payloadSchemas: Record<StoreEventType, z.ZodTypeAny> = {
   'product.saved': productSaved,
   'stock.received': stockReceived,
@@ -128,10 +197,23 @@ export const payloadSchemas: Record<StoreEventType, z.ZodTypeAny> = {
   'sale.created': saleCreated,
   'sale.voided': saleVoided,
   'settings.changed': settingsChanged,
+  'money.counted': moneyCounted,
+  'cash.withdrawn': cashWithdrawn,
+  'cash.entry': cashEntry,
+  'load.sale': loadSale,
+  'load.topup': loadTopup,
+  'customer.saved': customerSaved,
+  'utang.payment': utangPayment,
+  'fees.changed': feesChanged,
+  'load.settings': loadSettings,
 }
 
 export type ProductSavedPayload = z.infer<typeof productSaved>
 export type SaleCreatedPayload = z.infer<typeof saleCreated>
+export type CashEntryPayload = z.infer<typeof cashEntry>
+export type LoadSalePayload = z.infer<typeof loadSale>
+export type LoadTopupPayload = z.infer<typeof loadTopup>
+export type CashWithdrawnPayload = z.infer<typeof cashWithdrawn>
 export type SalePayment = z.infer<typeof payment>
 
 /** Throws a ZodError when the payload does not match its event type. */

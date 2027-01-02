@@ -1,6 +1,7 @@
 import type { SaleRow } from '../db/schema'
 import { formatPeso } from '../domain/money'
 import { t } from '../i18n/t'
+import { paymentLabel } from '../reports/paymentLabel'
 
 /** What was sold and how it was paid. Used by the receipt and by the sale details. */
 export default function SaleSummary({ sale }: { sale: SaleRow }) {
@@ -27,7 +28,7 @@ export default function SaleSummary({ sale }: { sale: SaleRow }) {
           })}
         </dd>
         <dt>{t('sales.payment')}</dt>
-        <dd>{p.method === 'cash' ? t('pay.cash') : `${t(`wallet.${p.wallet}`)} ${p.reference}`}</dd>
+        <dd>{paymentLabel(p)}</dd>
       </dl>
       <table className="data">
         <thead>

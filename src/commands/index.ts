@@ -2,6 +2,7 @@ import { recordEvent } from '../db/record'
 import { availablePieces } from '../db/projections'
 import { ensureDevice } from '../db/eventStore'
 import type { SaleRow, StoreDb } from '../db/schema'
+import { storeTables } from '../db/tables'
 import type { SaleCreatedPayload, SaleLine, SellOption } from '../domain/events'
 import { newId } from '../domain/ids'
 import { can, type Permission, type Role } from '../domain/permissions'
@@ -53,15 +54,7 @@ function requirePermission(ctx: Ctx, permission: Permission): void {
   if (!can(ctx.user.role, permission)) throw new PermissionError()
 }
 
-const allTables = (db: StoreDb) => [
-  db.events,
-  db.meta,
-  db.products,
-  db.stock,
-  db.movements,
-  db.sales,
-  db.settings,
-]
+const allTables = (db: StoreDb) => [db.events, db.meta, ...storeTables(db)]
 
 export async function saveProduct(ctx: Ctx, input: ProductInput): Promise<string> {
   requirePermission(ctx, 'product.add')
